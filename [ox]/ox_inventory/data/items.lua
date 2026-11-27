@@ -1,4 +1,14 @@
 return {
+	['binoculars'] = {
+		label = 'Binoculars',
+		weight = 600,
+		stack = false,
+		consume = 0,
+		client = {
+			export = 'ox_smallresources.binoculars'
+		}
+	},
+
 	['testburger'] = {
 		label = 'Test Burger',
 		weight = 220,

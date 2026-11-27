@@ -8,10 +8,11 @@ description 'Sut den din adam'
 shared_scripts {
     '@ox_lib/init.lua'
 }
+files { 'modules/*.lua' }
 client_scripts {
 	'client/**/*.lua'
 }
 
-server_scripts {
-	'server/**/*.lua'
-}
+-- server_scripts {
+-- 	'server/**/*.lua'
+-- }
