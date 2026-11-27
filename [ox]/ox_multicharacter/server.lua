@@ -15,10 +15,10 @@ lib.callback.register('ox_multicharacter:select', function(source, data)
         local year, month, day = data.date:match('^(%d%d%d%d)%-(%d%d)%-(%d%d)$')
         year, month, day = tonumber(year), tonumber(month), tonumber(day)
         local currentYear = tonumber(os.date('%Y'))
-        if not year or year < 1900 or year > currentYear - 18 or month < 1 or month > 12 or day < 1 then return false end
+        if not year or year < 1900 or year > currentYear or month < 1 or month > 12 or day < 1 then return false end
         local leap = year % 4 == 0 and (year % 100 ~= 0 or year % 400 == 0)
         local days = { 31, leap and 29 or 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
-        if day > days[month] then return false end
+        if day > days[month] or data.date > os.date('%Y-%m-%d') then return false end
         data = { firstName = data.firstName, lastName = data.lastName, gender = data.gender, date = data.date }
     elseif type(data) ~= 'number' or data < 1 or data % 1 ~= 0 then
         return false

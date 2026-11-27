@@ -472,39 +472,40 @@
     if (!canOpenUi() || isUiOpen || openingAtm) return;
     if (!entity || !DoesEntityExist(entity)) return;
     openingAtm = true;
+    let atmEnter;
     try {
-    const atmEnter = await requestAnimDict("mini@atmenter");
-    const [cX, cY, cZ] = GetEntityCoords(entity, false);
-    const [pX, pY, pZ] = GetEntityCoords(cache.ped, false);
-    const doAnim = entity && DoesEntityExist(entity) && Math.hypot(cX - pX, cY - pY, cZ - pZ) < 5;
-    if (doAnim) {
-      const [x, y, z] = GetOffsetFromEntityInWorldCoords(entity, 0, -0.7, 1);
-      const heading = GetEntityHeading(entity);
-      await exports.ox_banking.startAtmCard();
-      const sequence = OpenSequenceTask(0);
-      TaskGoStraightToCoord(0, x, y, z, 1, 5e3, heading, 0.25);
-      TaskPlayAnim(0, atmEnter, "enter", 4, -2, 1600, 0, 0, false, false, false);
-      CloseSequenceTask(sequence);
-      TaskPerformSequence(cache.ped, sequence);
-      ClearSequenceTask(sequence);
-    }
-    setupUi();
-    await sleep(0);
-    await waitFor(() => GetSequenceProgress(cache.ped) === -1 || void 0, "ATM entry timed out", 10000);
-    PlaySoundFrontend(-1, "PIN_BUTTON", "ATM_SOUNDS", true);
-    isUiOpen = true;
-    isATMopen = true;
-    SendTypedNUIMessage("openATM", null);
-    SetNuiFocus(true, true);
-    RemoveAnimDict(atmEnter);
+      atmEnter = await requestAnimDict("mini@atmenter");
+      const [cX, cY, cZ] = GetEntityCoords(entity, false);
+      const [pX, pY, pZ] = GetEntityCoords(cache.ped, false);
+      const doAnim = entity && DoesEntityExist(entity) && Math.hypot(cX - pX, cY - pY, cZ - pZ) < 5;
+      if (doAnim) {
+        const [x, y, z] = GetOffsetFromEntityInWorldCoords(entity, 0, -0.7, 1);
+        const heading = GetEntityHeading(entity);
+        await exports.ox_banking.startAtmCard();
+        const sequence = OpenSequenceTask(0);
+        TaskGoStraightToCoord(0, x, y, z, 1, 5e3, heading, 0.25);
+        TaskPlayAnim(0, atmEnter, "enter", 4, -2, 1600, 0, 0, false, false, false);
+        CloseSequenceTask(sequence);
+        TaskPerformSequence(cache.ped, sequence);
+        ClearSequenceTask(sequence);
+      }
+      setupUi();
+      await sleep(0);
+      await waitFor(() => GetSequenceProgress(cache.ped) === -1 || void 0, "ATM entry timed out", 10000);
+      PlaySoundFrontend(-1, "PIN_BUTTON", "ATM_SOUNDS", true);
+      isUiOpen = true;
+      isATMopen = true;
+      SendTypedNUIMessage("openATM", null);
+      SetNuiFocus(true, true);
     } finally {
+      if (atmEnter) RemoveAnimDict(atmEnter);
       exports.ox_banking.stopAtmCard();
       openingAtm = false;
     }
   }, "openAtm");
   exports("openAtm", openAtm);
   var openBank = /* @__PURE__ */ __name(() => {
-    if (!canOpenUi) return;
+    if (!canOpenUi() || isUiOpen || openingAtm) return;
     setupUi();
     const playerCash = exports.ox_inventory.GetItemCount("money");
     isUiOpen = true;

@@ -35,6 +35,9 @@ function watchInput(input) {
 
 function findInput() {
   document.querySelectorAll('#app .chat-input').forEach(watchInput);
+  document.querySelectorAll('#app .msg:not([data-time])').forEach((message) => {
+    message.dataset.time = new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
+  });
 }
 const rootObserver = new MutationObserver(findInput);
 rootObserver.observe(document.body, { childList: true, subtree: true });

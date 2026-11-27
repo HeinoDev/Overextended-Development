@@ -7,7 +7,8 @@ local showCharacters
 local function submit(data, character)
     if busy then return end
     busy = true
-    local coords = character or { x = spawn[1], y = spawn[2], z = spawn[3], heading = spawn[4] }
+    character = character or {}
+    local coords = { x = character.x or spawn[1], y = character.y or spawn[2], z = character.z or spawn[3], heading = character.heading or spawn[4] }
     DoScreenFadeOut(200)
     while not IsScreenFadedOut() do Wait(0) end
     RequestCollisionAtCoord(coords.x, coords.y, coords.z)
@@ -29,7 +30,7 @@ local function createCharacter()
         { type = 'select', label = 'Gender', required = true, options = {
             { value = 'male', label = 'Male' }, { value = 'female', label = 'Female' }, { value = 'non_binary', label = 'Non-binary' },
         } },
-        { type = 'date', label = 'Date of birth', required = true, format = 'YYYY-MM-DD', returnString = true, min = '1900-01-01', max = '2008-01-01' },
+        { type = 'date', label = 'Date of birth', required = true, format = 'YYYY-MM-DD', returnString = true, min = '1900-01-01' },
     })
     if not input then return showCharacters() end
     submit({ firstName = input[1], lastName = input[2], gender = input[3], date = input[4] })

@@ -690,8 +690,6 @@ ${JSON.stringify(invalidVehicles, null, 2)}^0`
 
   // client/config.ts
   var DEATH_SYSTEM = GetConvarInt("ox:deathSystem", 1) === 1;
-  var CHARACTER_SELECT = GetConvarInt("ox:characterSelect", 1) === 1;
-  var SPAWN_LOCATION = JSON.parse(GetConvar("ox:spawnLocation", "[-258.211, -293.077, 21.6132, 206.0]"));
   var HOSPITAL_BLIPS = GetConvarInt("ox:hospitalBlips", 1) === 1;
 
   // client/utils.ts
