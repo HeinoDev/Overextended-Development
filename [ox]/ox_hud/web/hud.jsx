@@ -130,7 +130,7 @@ function App() {
   return (
     <MantineProvider theme={{ colorScheme: 'dark', fontFamily: 'Roboto, sans-serif', colors: { dark: ['#ffffff', '#ffffff', '#ffffff', '#5c5f66', '#373a40', '#2c2e33', '#25262b', '#1a1b1e', '#141517', '#101113'] }, shadows: { sm: '1px 1px 3px rgba(0, 0, 0, 0.5)' }, primaryColor, primaryShade }}>
       <Transition mounted={!!data?.visible} transition="fade" duration={180}>{(style) => <div style={style}><Hud data={data} map={map} unit={config.speedUnit ?? 'km/h'} /></div>}</Transition>
-      <Transition mounted={menu} transition="slide-left" duration={180}>{(style) => <Paper style={{ ...style, pointerEvents: menu ? 'auto' : 'none' }} className="hud-menu" p="lg" radius="md" shadow="sm"><Stack spacing="md"><Text weight={700} size="lg">HUD settings</Text>
+      <Transition mounted={menu} transition="slide-left" duration={180}>{(style) => <Paper style={{ ...style, pointerEvents: menu ? 'auto' : 'none' }} className="hud-menu" p="lg" radius={6} shadow="sm"><Stack spacing="md"><Text weight={700} size="lg">HUD settings</Text>
         {[['hidden', 'Hide HUD'], ['compass', 'Compass'], ['clock', 'Time and date'], ['mph', 'Use miles per hour']].map(([key, label]) => <Switch key={key} label={label} checked={!!settings[key]} onChange={(event) => change(key, event.currentTarget.checked)} />)}
         <Button onClick={close}>Done</Button></Stack></Paper>}</Transition>
     </MantineProvider>
