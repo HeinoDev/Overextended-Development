@@ -443,6 +443,7 @@
   var hasLoadedUi = false;
   var isUiOpen = false;
   var isATMopen = false;
+  var openingAtm = false;
   function canOpenUi() {
     return IsPedOnFoot(cache.ped) && !IsPedDeadOrDying(cache.ped, true);
   }
@@ -468,14 +469,18 @@
   }
   __name(setupUi, "setupUi");
   var openAtm = /* @__PURE__ */ __name(async ({ entity }) => {
-    if (!canOpenUi) return;
+    if (!canOpenUi() || isUiOpen || openingAtm) return;
+    if (!entity || !DoesEntityExist(entity)) return;
+    openingAtm = true;
+    try {
     const atmEnter = await requestAnimDict("mini@atmenter");
     const [cX, cY, cZ] = GetEntityCoords(entity, false);
     const [pX, pY, pZ] = GetEntityCoords(cache.ped, false);
-    const doAnim = entity && DoesEntityExist(entity) && Math.abs(cX - cY + (cZ - pX) + (pY - pZ)) < 5;
+    const doAnim = entity && DoesEntityExist(entity) && Math.hypot(cX - pX, cY - pY, cZ - pZ) < 5;
     if (doAnim) {
       const [x, y, z] = GetOffsetFromEntityInWorldCoords(entity, 0, -0.7, 1);
       const heading = GetEntityHeading(entity);
+      await exports.ox_banking.startAtmCard();
       const sequence = OpenSequenceTask(0);
       TaskGoStraightToCoord(0, x, y, z, 1, 5e3, heading, 0.25);
       TaskPlayAnim(0, atmEnter, "enter", 4, -2, 1600, 0, 0, false, false, false);
@@ -485,13 +490,17 @@
     }
     setupUi();
     await sleep(0);
-    await waitFor(() => GetSequenceProgress(cache.ped) === -1 || void 0, "", false);
+    await waitFor(() => GetSequenceProgress(cache.ped) === -1 || void 0, "ATM entry timed out", 10000);
     PlaySoundFrontend(-1, "PIN_BUTTON", "ATM_SOUNDS", true);
     isUiOpen = true;
     isATMopen = true;
     SendTypedNUIMessage("openATM", null);
     SetNuiFocus(true, true);
     RemoveAnimDict(atmEnter);
+    } finally {
+      exports.ox_banking.stopAtmCard();
+      openingAtm = false;
+    }
   }, "openAtm");
   exports("openAtm", openAtm);
   var openBank = /* @__PURE__ */ __name(() => {

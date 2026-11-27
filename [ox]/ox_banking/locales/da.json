@@ -1,7 +1,7 @@
 {
   "locale_code": "da-DK",
   "date_format": "dd/MM/yyyy HH:mm",
-  "currency": "USD",
+  "currency": "DKK",
   "bank": "Bank",
   "target_access_bank": "Åbn bank",
   "target_access_atm": "Brug hæveautomat",

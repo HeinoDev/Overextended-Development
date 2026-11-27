@@ -1,7 +1,7 @@
 {
   "locale_code": "en-US",
   "date_format": "yyyy/MM/dd HH:mm",
-  "currency": "USD",
+  "currency": "DKK",
   "bank": "Bank",
   "target_access_bank": "Access bank",
   "target_access_atm": "Access ATM",

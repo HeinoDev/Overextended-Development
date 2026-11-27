@@ -32,6 +32,7 @@ dependencies {
 client_scripts {
 	'@ox_lib/init.lua',
 	'src/client/client.lua',
+	'src/client/props.lua',
 	'dist/client.js',
 }
 
