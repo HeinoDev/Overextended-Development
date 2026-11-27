@@ -1,0 +1,5 @@
+{
+    "no_permission": "Du har ikke tilladelse til at bruge kommandoen",
+    "invalid_target": "Målet findes ikke",
+    "success": "Kommandoen blev udført"
+}

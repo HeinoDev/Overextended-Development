@@ -1,0 +1,176 @@
+local loaded, ready = false, false
+local hidden = GetResourceKvpInt('hidden') == 1
+local savedUnit = GetResourceKvpString('speedUnit')
+local useMph = (savedUnit or GetConvar('ox_hud:speedUnit', 'kmh')) == 'mph'
+local state = LocalPlayer.state
+local statuses = {}
+local previous = {}
+local navigation = false
+local compass = GetResourceKvpInt('compassOff') ~= 1
+local clock = GetResourceKvpInt('clockOff') ~= 1
+local menu = false
+local nextLocation = 0
+local streetName, zoneName = '', ''
+local radarVisible
+
+local function percent(value)
+    return math.floor(math.max(0, math.min(100, value)) + 0.5)
+end
+
+local function remaining(value)
+    return type(value) == 'number' and percent(100 - value) or false
+end
+
+local function publish()
+    if not ready then return end
+
+    local visible = loaded and not hidden and not IsPauseMenuActive() and not IsScreenFadedOut()
+        and not IsPlayerSwitchInProgress() and not NetworkIsInTutorialSession()
+    local current = { visible = visible }
+    if radarVisible ~= visible then
+        radarVisible = visible
+        DisplayRadar(visible)
+    end
+
+    if visible then
+        local ped, vehicle = cache.ped, cache.vehicle
+        local health = math.max(0, GetEntityHealth(ped) - 100)
+        local maxHealth = math.max(1, GetEntityMaxHealth(ped) - 100)
+        local proximity = state.proximity
+
+        current.health = (state.isDead or IsEntityDead(ped)) and 0 or percent(health / maxHealth * 100)
+        current.armour = percent(GetPedArmour(ped))
+        current.food = remaining(statuses.hunger)
+        current.water = remaining(statuses.thirst)
+        local talking = MumbleIsPlayerTalking(cache.playerId)
+        current.voice = state.radioActive and 'radio'
+            or (talking == true or talking == 1 or NetworkIsPlayerTalking(cache.playerId)) and 'talking' or 'idle'
+        current.voiceRange = type(proximity) == 'table' and (proximity.mode or false) or false
+        current.speed = vehicle and math.floor(GetEntitySpeed(vehicle) * (useMph and 2.236936 or 3.6) + 0.5) or false
+        current.fuel = vehicle and DoesVehicleUseFuel(vehicle) and percent(GetVehicleFuelLevel(vehicle)) or false
+        current.inset = math.floor((1.0 - GetSafeZoneSize()) * 500 + 0.5) / 10
+        if compass and GetGameTimer() >= nextLocation then
+            local coords = GetEntityCoords(ped)
+            local street = GetStreetNameAtCoord(coords.x, coords.y, coords.z)
+            streetName = GetStreetNameFromHashKey(street)
+            zoneName = GetLabelText(GetNameOfZone(coords.x, coords.y, coords.z))
+            nextLocation = GetGameTimer() + 2000
+        end
+        current.street = streetName
+        current.zone = zoneName
+        current.heading = compass and math.floor((360 - GetGameplayCamRot(2).z) % 360) or false
+        current.clock = clock and string.format('%02d:%02d', GetClockHours(), GetClockMinutes()) or false
+        current.date = clock and string.format('%02d/%02d/%04d', GetClockDayOfMonth(), GetClockMonth() + 1, GetClockYear()) or false
+        current.gear = false
+        if vehicle then
+            local gear = GetVehicleCurrentGear(vehicle)
+            current.gear = gear > 0 and tostring(gear) or GetEntitySpeedVector(vehicle, true).y < -0.1 and 'R' or 'N'
+        end
+        current.navigation = navigation and json.encode(navigation) or false
+    end
+
+    for key, value in pairs(current) do
+        if previous[key] ~= value then
+            previous = current
+            SendNUIMessage({ action = 'ox_hud:update', data = current })
+            return
+        end
+    end
+end
+
+RegisterCommand('hudmenu', function()
+    menu = not menu
+    SetNuiFocus(menu, menu)
+    SendNUIMessage({ action = 'ox_hud:menu', data = menu, settings = { hidden = hidden, compass = compass, clock = clock, mph = useMph } })
+end, false)
+
+RegisterNUICallback('close', function(_, cb)
+    menu = false
+    SetNuiFocus(false, false)
+    cb({})
+end)
+
+RegisterNUICallback('settings', function(data, cb)
+    if type(data) ~= 'table' then cb({}) return end
+    hidden = data.hidden == true
+    compass = data.compass == true
+    clock = data.clock == true
+    useMph = data.mph == true
+    SetResourceKvpInt('hidden', hidden and 1 or 0)
+    SetResourceKvpInt('compassOff', compass and 0 or 1)
+    SetResourceKvpInt('clockOff', clock and 0 or 1)
+    SetResourceKvp('speedUnit', useMph and 'mph' or 'kmh')
+    previous = {}
+    publish()
+    cb({ speedUnit = useMph and 'mph' or 'km/h' })
+end)
+
+RegisterNUICallback('ready', function(_, cb)
+    cb({
+        primaryColor = GetConvar('ox:primaryColor', 'blue'),
+        primaryShade = GetConvarInt('ox:primaryShade', 8),
+        speedUnit = useMph and 'mph' or 'km/h',
+    })
+    previous = {}
+    ready = true
+    publish()
+end)
+
+RegisterCommand('oxhud', function()
+    hidden = not hidden
+    SetResourceKvpInt('hidden', hidden and 1 or 0)
+    publish()
+end, false)
+
+AddEventHandler('ox:statusTick', function(values)
+    statuses = values
+end)
+
+AddEventHandler('ox:playerLoaded', function()
+    loaded = true
+    statuses = exports.ox_core:CallPlayer('getStatuses') or {}
+end)
+
+AddEventHandler('ox:playerLogout', function()
+    loaded = false
+    statuses = {}
+    publish()
+end)
+
+CreateThread(function()
+    local player = exports.ox_core:GetPlayer()
+    if player and player.charId and not NetworkIsInTutorialSession() then
+        loaded = true
+        statuses = exports.ox_core:CallPlayer('getStatuses') or {}
+    end
+
+    while true do
+        publish()
+        Wait((not loaded or hidden) and 1000 or cache.vehicle and 100 or 250)
+    end
+end)
+
+CreateThread(function()
+    local turns = { [2] = 'Follow route', [3] = 'Turn left', [4] = 'Turn right', [5] = 'Continue straight', [6] = 'Sharp left', [7] = 'Sharp right' }
+    while true do
+        navigation = false
+        if loaded and IsWaypointActive() then
+            local destination = GetBlipInfoIdCoord(GetFirstBlipInfoId(8))
+            local _, direction, _, junction = GenerateDirectionsToCoord(destination.x, destination.y, destination.z, false)
+            local distance = GetGpsBlipRouteLength()
+            local turn = turns[direction]
+            navigation = {
+                instruction = turn or 'Finding route',
+                direction = direction,
+                distance = turn and junction and junction > 0 and math.floor(junction / 10) or math.max(0, distance),
+            }
+        end
+        Wait(1000)
+    end
+end)
+
+AddEventHandler('onClientResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    if menu then SetNuiFocus(false, false) end
+    DisplayRadar(true)
+end)
