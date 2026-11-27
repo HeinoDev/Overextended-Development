@@ -2,7 +2,8 @@
   "name": "ox_hud",
   "private": true,
   "scripts": {
-    "build": "bun build index.html --target browser --production --outdir dist --chunk-naming [name].[ext] --asset-naming [name].[ext]"
+    "build": "bun build index.html --target browser --production --outdir dist --chunk-naming [name].[ext] --asset-naming [name].[ext]",
+    "dev": "bun --hot preview.html"
   },
   "dependencies": {
     "@emotion/react": "^11.10.5",

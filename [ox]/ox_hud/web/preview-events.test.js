@@ -1,0 +1,30 @@
+import { test, expect } from 'bun:test';
+import { debug, previewRequest } from './preview-events';
+
+test('preview uses game NUI events and settings without requests', async () => {
+  globalThis.window = new EventTarget();
+  const messages = [];
+  window.addEventListener('message', (event) => messages.push(event.data));
+  debug('vehicle');
+  expect(messages.at(-1).action).toBe('ox_hud:update');
+  expect(messages.at(-1).data.speed).toBe(89);
+  const config = await previewRequest('settings', { mph: true, hidden: true });
+  expect(config.speedUnit).toBe('mph');
+  expect(messages.at(-1).data.speed).toBe(55);
+  expect(messages.at(-1).data.visible).toBe(false);
+  debug('menu');
+  expect(messages.at(-1)).toEqual({ action: 'ox_hud:menu', data: true, settings: { mph: true, hidden: true } });
+  await previewRequest('settings', { mph: false, hidden: false });
+  debug('navigation');
+  expect(JSON.parse(messages.at(-1).data.navigation).distance).toBe(250);
+  debug('foot');
+  expect(messages.at(-1).data.speed).toBe(false);
+  expect(messages.at(-1).data.navigation).toBe(false);
+  globalThis.GetParentResourceName = () => 'ox_hud';
+  const count = messages.length;
+  debug('vehicle');
+  await previewRequest('settings', { hidden: true });
+  expect(messages.length).toBe(count);
+  delete globalThis.GetParentResourceName;
+  delete globalThis.window;
+});

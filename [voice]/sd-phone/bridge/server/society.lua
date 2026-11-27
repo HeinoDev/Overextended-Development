@@ -1,43 +1,25 @@
----@type table Framework detection (bridge.shared.framework): name ('qb'|'esx') + live core handle.
+ 
 local framework = require 'bridge.shared.framework'
----@type table Job bridge (bridge.server.job): job.set powers the online-only hire/fire paths.
+ 
 local job       = require 'bridge.server.job'
----@type table|nil ox_core helpers (bridge.shared.oxcore); nil on every other framework.
+ 
 local oxc       = framework.name == 'ox' and require 'bridge.shared.oxcore' or nil
----@type table|nil ND_Core helpers (bridge.shared.ndcore); nil on every other framework.
+ 
 local ndc       = framework.name == 'nd' and require 'bridge.shared.ndcore' or nil
----@type table Player bridge (bridge.server.player): identifier -> online source resolution.
----
----Sources are ALWAYS resolved with getSourceByRealIdentifier: the citizenids handed in here come
----from framework rosters, and under unique phones the plain resolver matches SIM identities only.
+
 local player    = require 'bridge.server.player'
----@type table|nil AI Core helpers (bridge.server.aicore); nil on every other framework.
+ 
 local aicore    = framework.aicore and require 'bridge.server.aicore' or nil
 
----@type table Society module; the table returned at end of file. Reads and moves a company's
----shared balance and reads its employee roster across the supported money + management resources;
----a provider decline propagates as false.
 local society = {}
 
--- Society money provider export shapes:
---   qb-banking      : GetAccountBalance / AddMoney / RemoveMoney (account, amount, reason)
---   Renewed-Banking : getAccountMoney / addAccountMoney / removeAccountMoney (account, amount)
---   qbx_management  : GetAccount / AddMoney / RemoveMoney (account[, amount])
---   qb-management   : GetAccount / AddMoney / RemoveMoney (account[, amount])
---   esx_addonaccount / esx_society : esx_addonaccount:getSharedAccount('society_<job>') ->
---                     { money, addMoney, removeMoney }
----@type string[] Society money providers, in detection-priority order.
 local KNOWN = {
     'qb-banking', 'Renewed-Banking', 'qbx_management', 'qb-management',
     'esx_addonaccount', 'esx_society',
 }
 
----@type boolean, string|nil Detection-ran flag + cached provider name (nil = none started).
 local resolved, providerName = false, nil
 
----The active society money provider, resolved lazily and cached on first use. Nil when none is
----started.
----@return string|nil
 local function provider()
     if not resolved then
         for _, name in ipairs(KNOWN) do
@@ -49,57 +31,33 @@ local function provider()
     return providerName
 end
 
----Run a provider export/event call. Returns false when it errored or the provider returned an
----explicit `false`; any other no-error result counts as success.
----@param fn function
----@return boolean
 local function try(fn)
     local ok, res = pcall(fn)
     if not ok then return false end
     return res ~= false
 end
 
----Default society account name for a job ('society_police'), overridable per company in
----configs/services.lua.
----@param jobName string
----@param override? string
----@return string
 local function accName(jobName, override)
     return override or ('society_' .. jobName)
 end
 
----The AI Core job whose bank account holds a company's money: the override when it names an
----existing job account, otherwise the job itself.
----@param jobName string
----@param override? string
----@return string
 local function aiAccount(jobName, override)
     if override and exports['ai-core']:GetSharedMoney('job', override, 'bank') ~= nil then return override end
     return jobName
 end
 
----True when a society money provider is running.
----@return boolean
 function society.available()
     if framework.aicore then return true end
-    -- ox_core needs no provider: it creates a shared account per group at setup, so the company
-    -- money the other frameworks farm out to qb-banking or esx_addonaccount is built in.
+
     if framework.name == 'ox' then return true end
-    -- ND has no group account and no management resource of its own, and the providers below are
-    -- all qb/ESX-only, so there is nothing truthful to read: the Services app hides company money.
+
     if framework.name == 'nd' then return false end
     return provider() ~= nil
 end
 
----A company's shared balance; 0 when no provider is running or the account can't be read.
----Read-only. Account keys are probed per provider ('society_<job>', bare job name, override).
----@param jobName string
----@param override? string society account name override
----@return number
 function society.getBalance(jobName, override)
     if framework.aicore then
-        -- A job without an account answers null, which arrives as no value at all and tonumber()
-        -- rejects, so it goes through a local.
+
         local balance = exports['ai-core']:GetSharedMoney('job', aiAccount(jobName, override), 'bank')
         return tonumber(balance) or 0
     end
@@ -142,13 +100,6 @@ function society.getBalance(jobName, override)
     return 0
 end
 
----Credit a company's shared balance. Returns true only if the credit landed; a provider decline
----propagates as false. Never falls through to personal money.
----@param jobName string
----@param amount number positive magnitude
----@param reason? string
----@param override? string
----@return boolean
 function society.addMoney(jobName, amount, reason, override)
     if framework.aicore then
         return exports['ai-core']:AddSharedMoney('job', aiAccount(jobName, override), 'bank',
@@ -184,13 +135,6 @@ function society.addMoney(jobName, amount, reason, override)
     return false
 end
 
----Debit a company's shared balance. Returns true only if the debit landed; the esx_addonaccount
----path checks sufficiency before calling removeMoney.
----@param jobName string
----@param amount number positive magnitude
----@param reason? string
----@param override? string
----@return boolean
 function society.removeMoney(jobName, amount, reason, override)
     if framework.aicore then
         return exports['ai-core']:RemoveSharedMoney('job', aiAccount(jobName, override), 'bank',
@@ -199,7 +143,7 @@ function society.removeMoney(jobName, amount, reason, override)
     if framework.name == 'ox' then
         local acc = oxc.groupAccount(override or jobName)
         if not acc then return false end
-        -- overdraw false: a company account must refuse rather than go negative.
+         
         return oxc.accountCall(acc.accountId, 'removeBalance',
             { amount = amount, overdraw = false, message = reason or 'Phone society withdrawal' }) ~= false
     end
@@ -230,16 +174,11 @@ function society.removeMoney(jobName, amount, reason, override)
     return false
 end
 
----A job's grade ladder as `{ {level, label}, ... }` ordered by level. Read-only. On 'qb' the
----definition comes from Shared.Jobs, then the qbx_core GetJob export; on ESX from job_grades.
----@param jobName string
----@return { level: number, label: string }[]
 function society.getGrades(jobName)
     local out = {}
 
     if framework.name == 'ox' then
-        -- ox_core stores a group's ladder as an array of labels, so the index IS the grade. It is
-        -- 1-based: there is no grade 0, that value means "not in the group".
+
         local def = oxc.group(jobName)
         local grades = def and def.grades
         if type(grades) == 'table' then
@@ -251,7 +190,7 @@ function society.getGrades(jobName)
     end
 
     if framework.name == 'nd' then
-        -- ND weights ranks from 1 upward in `nd_group_ranks`, so the weight IS the grade level.
+         
         local def = ndc.group(jobName)
         local ranks = def and def.ranksData
         if type(ranks) == 'table' then
@@ -298,10 +237,6 @@ function society.getGrades(jobName)
     return out
 end
 
----Resolve a grade level to its label for a job; "Grade N" when the ladder doesn't know the level.
----@param jobName string
----@param level number
----@return string
 function society.gradeLabel(jobName, level)
     for _, g in ipairs(society.getGrades(jobName)) do
         if g.level == level then return g.label end
@@ -309,10 +244,6 @@ function society.gradeLabel(jobName, level)
     return 'Grade ' .. tostring(level or 0)
 end
 
----A company's employees from the framework's player table as `{ {citizenid, name, grade}, ... }`,
----offline employees included. Read-only; malformed charinfo/job JSON degrades a row to citizenid + grade 0.
----@param jobName string
----@return { citizenid: string, name: string, grade: number }[]
 function society.listEmployees(jobName)
     local out = {}
 
@@ -322,7 +253,7 @@ function society.listEmployees(jobName)
                 SELECT cg.charId, cg.grade, c.firstName, c.lastName
                 FROM character_groups cg
                 JOIN characters c ON c.charId = cg.charId
-                WHERE cg.name = ?
+                WHERE cg.name = ? AND c.deleted IS NULL
             ]], { jobName })
         end)
         if ok and type(rows) == 'table' then
@@ -338,8 +269,7 @@ function society.listEmployees(jobName)
     end
 
     if framework.name == 'nd' then
-        -- ND keeps a character's groups as a JSON object keyed by group name rather than in a join
-        -- table, so membership is a path test and the rank is read out of the same blob.
+
         local ok, rows = pcall(function()
             return MySQL.query.await([[
                 SELECT charid, firstname, lastname,
@@ -364,7 +294,7 @@ function society.listEmployees(jobName)
     end
 
     if aicore then
-        -- GetJobMembers answers loaded members' grades from memory, which the tables trail.
+         
         for _, m in ipairs(aicore.jobMembers(jobName)) do
             local name = ('%s %s'):format(m.firstname or '', m.lastname or ''):gsub('^%s+', ''):gsub('%s+$', '')
             out[#out + 1] = {
@@ -417,14 +347,14 @@ function society.listEmployees(jobName)
     return out
 end
 
----Resolve character names for a set of citizenids from the framework player table (works for
----offline players): `{ [citizenid] = name }`. Malformed charinfo falls back to the citizenid.
----@param cids string[]
----@return table<string, string>
 function society.namesByCids(cids)
     local out = {}
     if not cids or #cids == 0 then return out end
     if aicore then return aicore.names(cids) end
+    if framework.name == 'ox' then
+        local ok, names = pcall(require('bridge.server.records').namesFor, cids)
+        return ok and names or out
+    end
 
     local placeholders = {}
     for i = 1, #cids do placeholders[i] = '?' end
@@ -473,11 +403,6 @@ function society.namesByCids(cids)
     return out
 end
 
----Removes a character from a job whether they are online or not. Only AI Core can, through
----RemoveOfflineJob; false everywhere else, where callers queue a fire for the next load instead.
----@param targetCid string
----@param jobName string
----@return boolean
 function society.dropMembership(targetCid, jobName)
     if not aicore then return false end
     local charId = aicore.charId(targetCid)
@@ -485,28 +410,12 @@ function society.dropMembership(targetCid, jobName)
     return aicore.succeeded(aicore.await('RemoveOfflineJob', charId, jobName))
 end
 
----Set an online target's job to `jobName` at `grade`. Returns false when the target isn't
----currently connected. No permission checks here.
----@param jobName string
----@param targetCid string
----@param grade? number
----@return boolean
 function society.hire(jobName, targetCid, grade)
     local src = player.getSourceByRealIdentifier(targetCid)
     if not src then return false end
     return job.set(src, jobName, grade or 0) == true
 end
 
----Reset an online target to the unemployed job. Returns false when offline. No permission checks
----here.
----
----`fromJob` is only read on ox_core, ND and AI Core, where being fired REMOVES the job, so the
----caller has to say which one. AI Core removes it offline too. The other frameworks ignore it and
----move the target to `unemployedJob` as before.
----@param targetCid string
----@param unemployedJob string
----@param fromJob? string the job being fired from; required on ox_core, ND and AI Core
----@return boolean
 function society.fire(targetCid, unemployedJob, fromJob)
     if framework.aicore then
         if not fromJob then return false end

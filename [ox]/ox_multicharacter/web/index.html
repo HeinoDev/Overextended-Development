@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="da">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Karaktervalg</title><link rel="stylesheet" href="style.css"></head>
+<body>
+  <main id="selector" hidden aria-label="Karaktervalg">
+    <header><span class="eyebrow">OX DEV</span><h1>Dine karakterer</h1><p>Vælg, hvem du vil spille som.</p></header>
+    <section class="selection">
+      <div id="characters" role="group" aria-label="Dine karakterer"></div>
+      <div class="actions"><span id="selected-name"></span><button id="play" type="button">Spil</button></div>
+    </section>
+    <p id="error" role="alert" hidden>Kunne ikke vælge karakteren. Prøv igen.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

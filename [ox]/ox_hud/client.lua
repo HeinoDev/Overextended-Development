@@ -151,21 +151,23 @@ CreateThread(function()
 end)
 
 CreateThread(function()
-    local turns = { [2] = 'Follow route', [3] = 'Turn left', [4] = 'Turn right', [5] = 'Continue straight', [6] = 'Sharp left', [7] = 'Sharp right' }
     while true do
         navigation = false
         if loaded and IsWaypointActive() then
             local destination = GetBlipInfoIdCoord(GetFirstBlipInfoId(8))
-            local _, direction, _, junction = GenerateDirectionsToCoord(destination.x, destination.y, destination.z, false)
+            local position = GetEntityCoords(cache.ped)
+            local dx, dy, dz = destination.x - position.x, destination.y - position.y, destination.z - position.z
+            local direct = math.sqrt(dx * dx + dy * dy + dz * dz)
             local distance = GetGpsBlipRouteLength()
-            local turn = turns[direction]
+            local routed = type(distance) == 'number' and distance == distance and distance > 0 and distance < math.huge
             navigation = {
-                instruction = turn or 'Finding route',
-                direction = direction,
-                distance = turn and junction and junction > 0 and math.floor(junction / 10) or math.max(0, distance),
+                instruction = 'Waypoint',
+                direction = 2,
+                distance = math.floor((routed and distance or direct) + 0.5),
+                distanceType = routed and 'destination' or 'direct',
             }
         end
-        Wait(1000)
+        Wait(loaded and IsWaypointActive() and (cache.vehicle and 100 or 250) or 1000)
     end
 end)
 

@@ -1,34 +1,18 @@
----@type table Player bridge (bridge.server.player): identity resolution for airplane state.
+ 
 local player = require 'bridge.server.player'
----@type table Settings persistence layer (server.settings.store): airplane mode, Do Not Disturb
----and saved-ringtone reads.
+
 local settings = require 'server.settings.store'
----@type table sd-phone config root (configs.config): Phone.AudibleRing governs the ring broadcast.
+ 
 local config = require 'configs.config'
----@type table Audible-ring helpers (shared.callring): whose phone rings out loud, and which tone a
----bystander is able to play.
+
 local callring = require 'shared.callring'
 
----@type table State bag module; the table returned at end of file. Publishes the phone's live
----per-player state onto FiveM player state bags, where any resource can read it without an export
----call and without sd-phone being started first.
 local statebags = {}
 
----@type table<number, boolean> Server-authoritative phone lockout, by source. Kept here rather
----than on the client because the client copy dies with a resource restart and cannot be asked
----about an arbitrary player from the server.
 local disabled = {}
 
----@type table<number, table<string, any>> The last value put() published per source and key. A
----replicated write goes out to every client in scope even when the value is unchanged, and the
----client re-reports its whole shell state on every open, close and battery tick.
 local published = {}
 
----Writes one replicated key onto a player's state bag, tolerating a source that has just dropped.
----Skips the write when the key already holds that value.
----@param source number player server id
----@param key string state bag key
----@param value any
 local function put(source, key, value)
     if not source or not GetPlayerName(source) then return end
     local mine = published[source]
@@ -39,41 +23,25 @@ local function put(source, key, value)
     mine[key] = value
 end
 
----Publishes whether the phone is open. Driven from the client, which is the only side that knows.
----@param source number player server id
----@param open boolean
 function statebags.setOpen(source, open)
     put(source, 'phoneOpen', open == true)
 end
 
----Publishes whether the phone is open in its small companion form.
----@param source number player server id
----@param soft boolean
 function statebags.setSoftOpen(source, soft)
     put(source, 'softOpen', soft == true)
 end
 
----Publishes the cosmetic battery percentage. sd-phone has no battery simulation on this branch, so
----the value mirrors the client's display counter rather than a persisted charge.
----@param source number player server id
----@param level number 0-100
 function statebags.setBattery(source, level)
     local n = tonumber(level)
-    if not n then return end
+    if not n or n ~= n or n == math.huge or n == -math.huge then return end
     put(source, 'batteryLevel', math.max(0, math.min(100, math.floor(n))))
 end
 
----Publishes airplane mode, read from the player's stored settings.
----@param source number player server id
 function statebags.syncAirplane(source)
     local cid = player.getIdentifier(source)
     put(source, 'airplaneMode', cid ~= nil and settings.isAirplane(cid) == true)
 end
 
----Locks a player out of their phone, or releases them, publishing the result. Server-authoritative:
----this is the value `IsDisabled` answers from.
----@param source number player server id
----@param off boolean true disables the phone
 function statebags.setDisabled(source, off)
     local value = off == true
     disabled[source] = value or nil
@@ -81,33 +49,18 @@ function statebags.setDisabled(source, off)
     put(source, 'phoneDisabled', value)
 end
 
----Whether a player is currently locked out of their phone.
----@param source number player server id
----@return boolean
 function statebags.isDisabled(source)
     return disabled[source] == true
 end
 
----Publishes a player's call state. A nil `call` clears all three keys, which is how "not in a
----call" is expressed.
----@param source number player server id
----@param call { channel: number, status: string }|nil
 local function putCall(source, call)
     put(source, 'inCall', call ~= nil)
     put(source, 'callId', call and call.channel or nil)
     put(source, 'callStatus', call and { callId = call.channel, status = call.status } or nil)
 end
 
----@type table<number, table<number, boolean>> Every party the started event put call keys on, by
----channel. A group ring's answered payload names only the target who picked up, and its final
----decline ends it with nobody left in targets, so the parties those later payloads no longer list
----have to be released from what was recorded here rather than from the payload itself.
 local rung = {}
 
----Collects every party's source in a lifecycle payload, caller included and deduplicated.
----@param call table eventCall/eventRing payload from server.calls.actions
----@return number[] sources in payload order
----@return table<number, boolean> seen the same sources keyed for lookup
 local function partySources(call)
     local out, seen = {}, {}
 
@@ -118,10 +71,6 @@ local function partySources(call)
         out[#out + 1] = src
     end
 
-    ---Adds every party in one of the payload's party lists, which may be absent. Added one list
-    ---at a time: a group ring carries targets but no merged parties, and gathering them with
-    ---ipairs over a table holding a nil would stop at the hole and drop the targets entirely.
-    ---@param list table|nil
     local function addAll(list)
         if type(list) ~= 'table' then return end
         for _, party in ipairs(list) do add(party) end
@@ -134,10 +83,6 @@ local function partySources(call)
     return out, seen
 end
 
----Publishes the call state of every party to a lifecycle payload, remembering who was rung on
----the channel so a later payload that drops them can still release them.
----@param call table eventCall/eventRing payload from server.calls.actions
----@param status string|nil 'ringing' | 'active'; nil clears the three call keys
 local function applyCall(call, status)
     if type(call) ~= 'table' then return end
 
@@ -152,10 +97,6 @@ local function applyCall(call, status)
     rung[call.channel] = set
 end
 
----Releases every party the channel rang that this payload no longer lists: the targets a group
----ring cancelled when someone else picked up, or everyone once the last of them declined. Their
----call keys and audible ring are cleared exactly as if their own leg had ended.
----@param call table answered/ended payload from server.calls.actions
 local function releaseUnlisted(call)
     if type(call) ~= 'table' or call.channel == nil then return end
     local set = rung[call.channel]
@@ -171,19 +112,11 @@ local function releaseUnlisted(call)
     end
 end
 
----Publishes the tone each ringing party's phone should be heard playing by players standing near
----them, and clears the key once the call stops ringing. The caller is never included: they hear
----ringback in their ear, and their own handset makes no sound for anyone to overhear.
----@param call table eventCall/eventRing payload from server.calls.actions
----@param ringing boolean whether the call is currently ringing
 local function applyAudibleRing(call, ringing)
     if type(call) ~= 'table' then return end
     local cfg = config.Phone.AudibleRing
     if type(cfg) ~= 'table' or cfg.Enabled == false then return end
 
-    -- The settings reads below can yield. Keep this exact ring's recipient set:
-    -- answering/ending removes it, and declining removes the individual source.
-    -- A late query must never turn the audible ring back on after either event.
     local pending = rung[call.channel]
     local function stillRinging(src)
         return pending and rung[call.channel] == pending and pending[src] == true
@@ -207,11 +140,6 @@ local function applyAudibleRing(call, ringing)
     end
 end
 
----Drops one party from a ring that carries on without them. A group-ring target declining fires
----no lifecycle event, because the ring is still up for everyone else, so the calls module
----releases them here directly.
----@param channel number ring channel
----@param source number declining player server id
 function statebags.dropRinger(channel, source)
     local set = rung[channel]
     if set then set[source] = nil end
@@ -234,7 +162,6 @@ AddEventHandler('sd-phone:server:call:ended', function(call)
     releaseUnlisted(call)
 end)
 
----Clears every key for a dropping player so a recycled source never inherits the last one's state.
 AddEventHandler('playerDropped', function()
     local src = source
     disabled[src] = nil
@@ -247,8 +174,6 @@ AddEventHandler('playerDropped', function()
     published[src] = nil
 end)
 
----Client-reported shell state: open/soft-open/battery are only knowable on the client, so it
----reports them here and the server does the replicated write.
 RegisterNetEvent('sd-phone:server:statebags:report', function(payload)
     local src = source
     if type(payload) ~= 'table' then return end
@@ -256,6 +181,49 @@ RegisterNetEvent('sd-phone:server:statebags:report', function(payload)
     if payload.soft ~= nil then statebags.setSoftOpen(src, payload.soft) end
     if payload.battery ~= nil then statebags.setBattery(src, payload.battery) end
     statebags.syncAirplane(src)
+end)
+
+RegisterNetEvent('sd-phone:server:statebags:prop', function(value)
+    local src = source
+    if value == false then put(src, 'sdPhone', false) return end
+    if not config.Phone.PropVisibleToOthers then return end
+    if type(value) ~= 'string' and type(value) ~= 'table' then return end
+    if #msgpack.pack(value) > 8192 then return end
+    local colours = require 'client.framecolors'
+    local colour = type(value) == 'table' and value.c or value
+    if type(colour) ~= 'string' or not colours[colour] then return end
+    if type(value) == 'table' then
+        local cases = require 'shared.cases'
+        value = { c = colour, f = value.f == true or nil, h = value.h == true or nil,
+            k = cases.public(cases.clean(value.k)), s = cases.style(value.s) }
+    end
+    put(src, 'sdPhone', value)
+end)
+
+RegisterNetEvent('sd-phone:server:statebags:compat', function(key, value)
+    local src = source
+    if key == 'phoneOpen' and type(value) == 'boolean' then
+        statebags.setOpen(src, value)
+    elseif key == 'phoneBattery' then
+        local level = tonumber(value)
+        if level and level == level and level ~= math.huge and level ~= -math.huge then
+            put(src, key, math.max(0, math.min(100, math.floor(level))))
+        end
+    elseif key == 'phoneSignal' and type(value) == 'boolean' then
+        put(src, key, value)
+    elseif key == 'phoneNumber' then
+        local cid = player.getIdentifier(src)
+        if cid then put(src, key, settings.getPhoneNumber(cid)) end
+    end
+end)
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    for _, src in ipairs(GetPlayers()) do
+        put(tonumber(src), 'sdPhone', false)
+        put(tonumber(src), 'phoneOpen', false)
+        put(tonumber(src), 'softOpen', false)
+    end
 end)
 
 return statebags

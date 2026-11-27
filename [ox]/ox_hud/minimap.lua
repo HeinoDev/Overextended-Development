@@ -3,7 +3,6 @@ local graphics = 'platform:/textures/graphics'
 local movie
 local screenKey
 local mapRect
-local refreshing = false
 local layout = {
     minimap = { x = 0.0, y = -0.035, w = 0.1638, h = 0.183 },
     minimap_mask = { x = 0.0, y = 0.012, w = 0.128, h = 0.20 },
@@ -43,11 +42,7 @@ local function positionMap()
             component.w * scaleX, component.h)
     end
     SetMinimapClipType(0)
-    refreshing = true
-    SetBigmapActive(true, false)
-    Wait(0)
     SetBigmapActive(false, false)
-    refreshing = false
     screenKey = key
     mapRect = { x = x, y = bottom - h, w = w, h = h }
     SendNUIMessage({ action = 'ox_hud:map', data = mapRect })
@@ -74,6 +69,10 @@ CreateThread(function()
         end
     end)
     while true do
+        if not IsPauseMenuActive() then
+            DisableControlAction(0, 20, true)
+            if IsBigmapActive() then SetBigmapActive(false, false) end
+        end
         setBars(3)
         Wait(IsRadarHidden() and 500 or 0)
     end
@@ -85,7 +84,7 @@ AddEventHandler('onClientResourceStop', function(resource)
     RemoveReplaceTexture(graphics, 'radarmask1g')
     SetStreamedTextureDictAsNoLongerNeeded(dictionary)
     SetMinimapClipType(0)
-    if refreshing then SetBigmapActive(false, false) end
+    SetBigmapActive(false, false)
     setBars(0)
     if movie then SetScaleformMovieAsNoLongerNeeded(movie) end
 end)

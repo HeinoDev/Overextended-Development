@@ -1,28 +1,16 @@
----@type table sd-phone config root (configs/config.lua).
+ 
 local config = require 'configs.config'
----@type table Framework detection (bridge.shared.framework): name ('qb'|'esx') + live core handle.
+ 
 local framework = require 'bridge.shared.framework'
----@type table Player bridge (bridge.server.player): identifier/name lookups from a trusted source.
----
----Identity here is ALWAYS read with getRealIdentifier, never getIdentifier: under unique phones
----(configs/uniqueandsim.lua) that one is rewrapped to return the acting SIM identity, and the
----resources called below key their records by citizenid.
+
 local player = require 'bridge.server.player'
----@type table|nil AI Core helpers (bridge.server.aicore): character ids and names; nil on every other framework.
+ 
 local aicore = framework.aicore and require 'bridge.server.aicore' or nil
 
----@type table Housing bridge module; the table returned at end of file. Abstracts the supported
----housing systems behind one normalised property list plus capability-gated actions (lock / key
----list / key management).
 local housing = {}
 
----@type table Homes config (configs/housing.lua): Enabled flag + System override + Resources
----detection list.
 local H = config.Housing or { Enabled = false }
 
----Resolve which supported housing system is running: an explicit config override wins, else the
----first resource in H.Resources that reports `started`.
----@return string|nil name active system's resource name, nil when none is running
 local function detectSystem()
     if H.System and H.System ~= 'auto' then return H.System end
     for _, name in ipairs(H.Resources or {}) do
@@ -31,31 +19,20 @@ local function detectSystem()
     return nil
 end
 
----@type string|nil Active housing system's resource name, resolved at load (nil = none).
 local ACTIVE = detectSystem()
 
----Re-runs detection one tick after a listed housing resource starts while none is active yet.
----@param name string resource that started
 AddEventHandler('onResourceStart', function(name)
     if ACTIVE or not lib.table.contains(H.Resources or {}, name) then return end
 
     SetTimeout(0, function() ACTIVE = detectSystem() end)
 end)
 
----Parameterised query; returns nil on error or a non-table result.
----@param sql string parameterised SQL
----@param params table bind parameters
----@return table|nil rows result rows, nil on error or non-table result
 local function dbQuery(sql, params)
     local ok, rows = pcall(function() return MySQL.query.await(sql, params) end)
     if ok and type(rows) == 'table' then return rows end
     return nil
 end
 
----Decode a JSON column: tables pass through, JSON-looking strings are decoded, failures yield
----nil.
----@param raw any column value (table, JSON string, or anything else)
----@return table|nil decoded
 local function decodeJson(raw)
     if type(raw) == 'table' then return raw end
     if type(raw) == 'string' and (lib.string.startsWith(raw, '{') or lib.string.startsWith(raw, '[')) then
@@ -65,17 +42,12 @@ local function decodeJson(raw)
     return nil
 end
 
----@return number numeric coercion of v (0 when not numeric)
 local function num(v) return tonumber(v) or 0 end
----@return boolean truthiness across the mixed flag encodings housing rows use (nil/false/0/'0' are false)
+ 
 local function truthy(v) return v ~= nil and v ~= 0 and v ~= false and v ~= '0' end
----@return string|nil v when it's a non-empty string, else nil
+ 
 local function s(v) return (type(v) == 'string' and v ~= '') and v or nil end
 
----Pull a flat { x, y } out of the coord shapes housing scripts use: a vector table, a JSON
----string, or an array. Nil when neither x nor y can be found.
----@param v any candidate coord value
----@return { x: number, y: number }|nil
 local function asXY(v)
     if type(v) == 'string' then v = decodeJson(v) end
     if type(v) ~= 'table' then return nil end
@@ -85,10 +57,6 @@ local function asXY(v)
     return nil
 end
 
----Try several field names on a row/object and return the first that yields XY.
----@param row any DB row or export record
----@param ... string candidate field names, in preference order
----@return { x: number, y: number }|nil
 local function coordsFrom(row, ...)
     if type(row) ~= 'table' then return nil end
     for _, k in ipairs({ ... }) do
@@ -98,16 +66,13 @@ local function coordsFrom(row, ...)
     return nil
 end
 
----Coerce a client-echoed property id to a number when numeric, else return it unchanged.
----@param id any client-echoed property id
----@return any id a number when numeric, else unchanged
 local function pid(id) return tonumber(id) or id end
 
----Resolve an offline player's character name from the framework DB by citizenid.
----Returns nil when no row is found or the name cannot be extracted.
----@param cid string citizenid to look up
----@return string|nil name or nil
 local function offlineName(cid)
+    if framework.name == 'ox' then
+        local ok, names = pcall(require('bridge.server.records').namesFor, { tostring(cid) })
+        return ok and names[tostring(cid)] or nil
+    end
     if framework.name == 'esx' then
         local ok, rows = pcall(function()
             return MySQL.query.await(
@@ -153,11 +118,6 @@ local function offlineName(cid)
     return nil
 end
 
----Map an array of citizenids (or { citizenid = ... } objects) to the app's { id, name } holder
----shape, resolving online players to a friendly name, querying the DB for offline players, and
----defaulting to 'Unknown Resident' only when the DB lookup also fails.
----@param list any candidate holder array
----@return table[] holders { id = citizenid, name }
 local function resolveCids(list)
     if type(list) ~= 'table' then return {} end
     local online = player.onlineCidMap()
@@ -181,10 +141,6 @@ local function resolveCids(list)
     return out
 end
 
----Build a normalised Home with safe defaults, matching the React `Home` shape (id, address,
----type, area, value, status, coords?, locked?). The id is stringified.
----@param o table raw field bag from an adapter
----@return table home normalised property record
 local function home(o)
     return {
         id      = tostring(o.id or o.address or ''),
@@ -198,12 +154,6 @@ local function home(o)
     }
 end
 
----Run an owner-gated action on the caller's client via the 'sd-phone:client:housing:exec'
----callback; nil when the client callback errors. Client twin: bridge/client/housing.lua.
----@param src number caller server id (the property owner using the app)
----@param action string 'lock' | 'give' | 'remove' | 'keyHolders'
----@param ... any action arguments, forwarded verbatim
----@return any result client-side result, nil on error
 local function clientExec(src, action, ...)
     local args = { ... }
     local ok, res = pcall(function()
@@ -213,26 +163,8 @@ local function clientExec(src, action, ...)
     return nil
 end
 
--- Per-system adapters, keyed by resource name: (source, id) -> Home[]. Sources per system:
---   ps-housing   DB `properties` (owner_citizenid, street, region, apartment, price, door_data) - open source
---   qs-housing   DB `player_houses` joined to `houselocations` (owner, rented, label, price, coords,
---       keyholders); exports GetPlayerHouses / GiveMetaKey / RemoveMetaKey / CheckHasMetaKey
---   vms_housing  export GetProperty(id).metadata.enter | DB `houses`; keys via vms_housing:sv:giveKey/removeKey
---   rtx_housing  export GetPlayerOwnedProperties / GetPropertyData(.enter.coords) / Get|SetPropertyLockStatus
---   bcs_housing  export GetOwnedHomes / GetHome(.properties.entry) / LockHome / isLocked / Add|RemoveKeyHolder / GetKeyHolders
---   tk_housing   export getPropertiesByIdentifier (list only - no coords/lock/keys public)
---   RxHousing   export GetOwnedProperties / GetProperty / AddKeyholder / RemoveKeyholder / GetPropertyKeyholders
---   loaf_housing export GetPlayerHouses, else DB `loaf_properties` (owner, id = address, propertyid, rent)
---       with `loaf_houses`.entrance for coords where present; keys need an undocumented keyId
---   origen_housing exports getPlayerHouses(.entryCoords) / toggleDoor / getHouseDoor / addKeyHolder / removeKeyHolder
----@type table<string, fun(source: number, id: string): table[]> Per-system property-list adapters.
 local ADAPTERS = {}
 
----ps-housing: single `properties` table, no rental concept; entrance coords from the door_data
----JSON.
----@param _source number caller server id (unused - the table keys by citizenid)
----@param id string caller citizenid
----@return table[] homes
 ADAPTERS['ps-housing'] = function(_source, id)
     local rows = dbQuery('SELECT * FROM `properties` WHERE `owner_citizenid` = ?', { id })
     if not rows then return {} end
@@ -252,31 +184,17 @@ ADAPTERS['ps-housing'] = function(_source, id)
     return out
 end
 
----qs-housing addresses the phone-facing property by `player_houses`.`id`, but every one of its
----own APIs keys on the house NAME, so each write resolves the name before it calls out.
----@param id any property id as the app echoes it back
----@return string|nil house qs house name, nil when the row is gone
 local function qsHouseName(id)
     local rows = dbQuery('SELECT `house` FROM `player_houses` WHERE `id` = ? OR `house` = ? LIMIT 1', { id, id })
     return rows and rows[1] and s(rows[1].house)
 end
 
----Whether a player currently holds the physical key item for a house. Tri-state on purpose: nil
----means qs exposes no CheckHasMetaKey to ask, which must never be read as 'no key'.
----@param target number holder server id
----@param house string qs house name
----@return boolean|nil has nil when the question cannot be asked
 local function qsHasKey(target, house)
     local ok, has = pcall(function() return exports['qs-housing']:CheckHasMetaKey(target, house) end)
     if not ok then return nil end
     return has == true
 end
 
----Live lock state per house name for the caller's own properties. Read from the server export
----only: the client export getHouseData carries the same field, but housing.list runs behind every
----ownership check, so a client round trip here would land on each key give and remove as well.
----@param source number caller server id
----@return table<string, boolean> states name -> locked, empty when qs reports none
 local function qsLockStates(source)
     local out = {}
     local ok, rows = pcall(function() return exports['qs-housing']:GetPlayerHouses(source) end)
@@ -290,12 +208,6 @@ local function qsLockStates(source)
     return out
 end
 
----qs-housing: ownership/rental in `player_houses`, label/price/coords/keyholders from the joined
----`houselocations`; falls back to the ownership table alone when the join fails. Lock state is
----additive - it shows when qs reports it, and the badge is simply absent when it does not.
----@param source number caller server id
----@param id string caller identifier
----@return table[] homes
 ADAPTERS['qs-housing'] = function(source, id)
     local rows = dbQuery([[
         SELECT ph.*, hl.label AS hl_label, hl.name AS hl_name, hl.price AS hl_price, hl.coords AS hl_coords
@@ -321,9 +233,6 @@ ADAPTERS['qs-housing'] = function(source, id)
     return out
 end
 
----Resolves a vms_housing property to a readable home type via its GetProperty export.
----@param objectId any property id from the `houses` row, nil when the row carries none
----@return string label 'Motel Room', 'Apartment' or 'House'
 local function vmsHomeType(objectId)
     if not objectId then return 'House' end
     local ok, prop = pcall(function() return exports['vms_housing']:GetProperty(objectId) end)
@@ -333,12 +242,6 @@ local function vmsHomeType(objectId)
     return 'House'
 end
 
----vms_housing: single `houses` table; `owner` owns, `renter` rents, with an owner-only fallback
----query. Type comes from the GetProperty export, price from the `sale` column, and entrance
----coords from `metadata.enter` then `metadata.menu` so MLO interiors land on the right door.
----@param _source number caller server id (unused - the table keys by identifier)
----@param id string caller identifier
----@return table[] homes
 ADAPTERS['vms_housing'] = function(_source, id)
     local rows = dbQuery('SELECT * FROM `houses` WHERE `owner` = ? OR `renter` = ?', { id, id })
                  or dbQuery('SELECT * FROM `houses` WHERE `owner` = ?', { id })
@@ -361,11 +264,6 @@ ADAPTERS['vms_housing'] = function(_source, id)
     return out
 end
 
----rtx_housing - documented export first, DB `houses` as fallback. Entrance coords come from
----`.enter.coords`; live lock state is read per home via GetPropertyLockStatus.
----@param source number caller server id (the export keys on it)
----@param id string caller identifier (DB fallback)
----@return table[] homes
 ADAPTERS['rtx_housing'] = function(source, id)
     local props
     local ok, res = pcall(function() return exports['rtx_housing']:GetPlayerOwnedProperties(source) end)
@@ -394,11 +292,6 @@ ADAPTERS['rtx_housing'] = function(source, id)
     return out
 end
 
----bcs_housing - documented exports for owned homes; entrance coords + lock state come from
----GetHome(homeId)/isLocked per home.
----@param _source number caller server id (unused - the exports key by identifier)
----@param id string caller identifier
----@return table[] homes
 ADAPTERS['bcs_housing'] = function(_source, id)
     local props
     local ok, res = pcall(function() return exports.bcs_housing:GetOwnedHomes(id) end)
@@ -429,11 +322,6 @@ ADAPTERS['bcs_housing'] = function(_source, id)
     return out
 end
 
----tk_housing - documented export returns the identifier's properties (list only; no public
----coords/lock/keys API).
----@param _source number caller server id (unused - the export keys by identifier)
----@param id string caller identifier
----@return table[] homes
 ADAPTERS['tk_housing'] = function(_source, id)
     local props
     local ok, res = pcall(function() return exports.tk_housing:getPropertiesByIdentifier(id) end)
@@ -452,10 +340,6 @@ ADAPTERS['tk_housing'] = function(_source, id)
     return out
 end
 
----RxHousing: export namespace is `RxHousing`; coords probed across common field names.
----@param _source number caller server id (unused - the export keys by identifier)
----@param id string caller identifier
----@return table[] homes
 ADAPTERS['RxHousing'] = function(_source, id)
     local props
     local ok, res = pcall(function() return exports['RxHousing']:GetOwnedProperties(id) end)
@@ -476,18 +360,10 @@ ADAPTERS['RxHousing'] = function(_source, id)
     return out
 end
 
----@type boolean Whether the missing-export notice has already been printed this session.
 local loafExportWarned = false
----@type boolean|nil Whether `loaf_houses` exists, probed once on first use (nil = not asked yet).
+ 
 local loafHasHouses
 
----loaf_housing ownership straight from `loaf_properties`, for builds that expose no list export.
----The row carries no label or coords: `id` is the address the script shows in game (LG-9636),
----`propertyid` points at the house definition, and a set `rent` marks a tenancy. `furniture` is
----left unselected, it is the largest column and the list never reads it. Entrance coords come
----from `loaf_houses` where that table exists; without it the home lists with no waypoint.
----@param id string caller identifier
----@return table[] homes
 local function loafFromDb(id)
     local rows = dbQuery(
         'SELECT `id`, `propertyid`, `rent` FROM `loaf_properties` WHERE `owner` = ?', { id }
@@ -528,12 +404,6 @@ local function loafFromDb(id)
     return out
 end
 
----loaf_housing: export probe, tried with the server id then the identifier; entrance coords from
----the row JSON when present. A build without the export, or one that answers with nothing, falls
----back to the ownership table so an owned home still lists.
----@param source number caller server id
----@param id string caller identifier
----@return table[] homes
 ADAPTERS['loaf_housing'] = function(source, id)
     local props
     local ok, res = pcall(function() return exports['loaf_housing']:GetPlayerHouses(source) end)
@@ -564,11 +434,6 @@ ADAPTERS['loaf_housing'] = function(source, id)
     return out
 end
 
----origen_housing - server exports, probed newest-name-first (GetPlayerProperties by source, then
----GetOwnedProperties by identifier). Entrance coords from `entryCoords`/`location`.
----@param source number caller server id
----@param id string caller identifier
----@return table[] homes
 ADAPTERS['origen_housing'] = function(source, id)
     local props
     for _, attempt in ipairs({
@@ -594,13 +459,6 @@ ADAPTERS['origen_housing'] = function(source, id)
     return out
 end
 
----LNS_Housing: reads the in-memory Properties table via the GetProperties export and filters to
----properties owned by or where the calling player holds a key. Entrance coords come from
----`metadata.entrance` (Shell/IPL) falling back to `metadata.doorCoords` (MLO, populated by
----EnrichPropertyDoorlockData). Lock state from `metadata.locked`.
----@param source number caller server id
----@param id string caller citizenid
----@return table[] homes
 ADAPTERS['LNS_Housing'] = function(source, id)
     local ok, props = pcall(function() return exports.LNS_Housing:GetProperties() end)
     if not ok or type(props) ~= 'table' then return {} end
@@ -655,11 +513,6 @@ ADAPTERS['LNS_Housing'] = function(source, id)
     return out
 end
 
----nolag_properties: TeamsGG Properties. Uses documented server exports (GetAllProperties,
----ToggleDoorlock, GetKeyHolders, AddKey, RemoveKey). Property list by owner citizenid.
----@param source number caller server id
----@param id string caller identifier (citizenid)
----@return table[] homes
 ADAPTERS['nolag_properties'] = function(source, id)
     local props
     local ok, res = pcall(function() return exports.nolag_properties:GetAllProperties(id, 'user', true) end)
@@ -708,11 +561,6 @@ ADAPTERS['kartik-properties'] = function(source, id)
     return out
 end
 
----qbx_properties: Qbox's property system, read from its `properties` table by owner citizenid.
----Interiors named like an apartment list as Apartment, everything else as House.
----@param source number caller server id (zone label lookup)
----@param id string caller citizenid
----@return table[] homes
 ADAPTERS['qbx_properties'] = function(source, id)
     local rows = dbQuery(
         'SELECT `id`, `property_name`, `coords`, `price`, `interior`, `rent_interval` FROM `properties` WHERE `owner` = ?',
@@ -739,9 +587,6 @@ ADAPTERS['qbx_properties'] = function(source, id)
     return out
 end
 
----ai-properties' property definitions from its admin-panel content file: `{ [propertyId] = { label,
----door, interior, price } }`. Empty when the file is missing or unreadable.
----@return table<string, table>
 local function aiPropertyDefs()
     local raw = LoadResourceFile('ai-properties', 'data/properties.json')
     local ok, data = pcall(json.decode, raw or '')
@@ -750,12 +595,6 @@ local function aiPropertyDefs()
     return data
 end
 
----ai-properties (AI Core): it has no exports, and its tables are its documented interface, so
----ownership comes from `ai_properties_owned`, keyed by AI Core's character id (resolved from the
----citizenid through ai-core), and the address, door and price from its property definitions.
----@param source number caller server id
----@param id string caller citizenid
----@return table[] homes
 ADAPTERS['ai-properties'] = function(source, id)
     local charId = aicore and aicore.charId(id)
     if not charId then return {} end
@@ -782,8 +621,6 @@ ADAPTERS['ai-properties'] = function(source, id)
     return out
 end
 
--- Capability map: which detail-view actions each system supports.
----@type table<string, { lock: boolean, keyList: boolean, keyManage: boolean }> Per-system action support.
 local CAPS = {
     ['bcs_housing']    = { lock = true,  keyList = true,  keyManage = true  },
     ['ps-housing']     = { lock = false, keyList = true,  keyManage = true  },
@@ -801,13 +638,8 @@ local CAPS = {
     ['ai-properties']  = { lock = false, keyList = true,  keyManage = false },
 }
 
----Capability flags for the active system, all-false when none is detected.
----@return { lock: boolean, keyList: boolean, keyManage: boolean }
 local function caps() return CAPS[ACTIVE or ''] or { lock = false, keyList = false, keyManage = false } end
 
----The first defined key name for a bcs home, defaulting to 'Resident' when none can be read.
----@param id any property id
----@return string keyName
 local function bcsDefaultKey(id)
     local ok, keys = pcall(function() return exports.bcs_housing:GetKeyList(id) end)
     if ok and type(keys) == 'table' then
@@ -819,9 +651,6 @@ local function bcsDefaultKey(id)
     return 'Resident'
 end
 
----Fire the app refresh event at the owner and, when resolvable, at the affected key holder.
----@param src number owner server id
----@param holderId any holder identifier (citizenid) or server id; nil to skip the second target
 local function refreshHomes(src, holderId)
     TriggerClientEvent('sd-phone:client:homes:refresh', src)
     if holderId == nil then return end
@@ -834,21 +663,13 @@ local function refreshHomes(src, holderId)
     end
 end
 
----Resource name of the detected housing system, or nil. Read-only.
----@return string|nil
 function housing.activeSystem() return ACTIVE end
 
----Capability flags for the detected system (the app hides unsupported actions). Read-only.
----@return { lock: boolean, keyList: boolean, keyManage: boolean }
 function housing.capabilities()
     local c = caps()
     return { lock = c.lock, keyList = c.keyList, keyManage = c.keyManage }
 end
 
----Normalised list of the caller's own properties via the active system's adapter. An adapter
----failure degrades to an empty list with a console warning.
----@param source number caller server id
----@return table[] homes (empty when disabled / no character / unsupported system / adapter failure)
 function housing.list(source)
     if not H.Enabled then return {} end
     local id = player.getRealIdentifier(source)
@@ -865,11 +686,6 @@ function housing.list(source)
     return list
 end
 
----Ownership gate: true only when the id matches a property in the caller's own normalised list,
----resolved fresh from the active adapter. Ids compare as strings.
----@param src number caller server id
----@param id any client-echoed property id
----@return boolean owns true only when the property is in the caller's own list
 local function ownsProperty(src, id)
     if id == nil then return false end
     local key = tostring(id)
@@ -879,12 +695,6 @@ local function ownsProperty(src, id)
     return false
 end
 
----Set the front-door lock state. Ownership-gated. Returns the resulting locked boolean, or nil
----when the active system has no lock API or the gate rejects.
----@param src number  owner source
----@param id any       property id (client-echoed)
----@param want boolean desired locked state
----@return boolean|nil
 function housing.lock(src, id, want)
     if not caps().lock or not ownsProperty(src, id) then return nil end
     want = want and true or false
@@ -937,12 +747,6 @@ function housing.lock(src, id, want)
     return nil
 end
 
----List the property's key holders as { id, name } records (id = citizenid). For most systems
----this is ownership-gated. For LNS_Housing it is accessible to both owners and keyholders so
----that a new keyholder added via the phone can see the full list (including the owner).
----@param src number caller source
----@param id any property id (client-echoed)\r
----@return table[] holders (empty when unsupported or rejected)
 function housing.keyHolders(src, id)
     if not caps().keyList then return {} end
     local p = pid(id)
@@ -1045,12 +849,6 @@ function housing.keyHolders(src, id)
     return {}
 end
 
----Grant a key to an online player, addressed by server id (coerced to a positive integer and
----converted to each system's identifier). Ownership-gated; true on apparent success.
----@param src number  owner source
----@param id any property id (client-echoed)
----@param targetSrc number|string  the recipient's server id
----@return boolean
 function housing.giveKey(src, id, targetSrc)
     if not caps().keyManage or not ownsProperty(src, id) then return false end
     targetSrc = tonumber(targetSrc)
@@ -1073,18 +871,15 @@ function housing.giveKey(src, id, targetSrc)
     elseif ACTIVE == 'qs-housing' then
         local house = qsHouseName(p)
         if not house then return false end
-        -- The documented server export first. Its third argument names the key, which qs labels
-        -- from the house when nothing better is offered. The outcome is verified rather than
-        -- trusted: a silent no-op would otherwise reach the app as a success toast and no key.
+
         local gave = pcall(function() exports['qs-housing']:GiveMetaKey(targetSrc, house, house) end)
         local has  = qsHasKey(targetSrc, house)
         if has ~= true and (has == false or not gave) then
-            -- Older builds expose only the net event its own key menu fires, and that handler
-            -- reads the owner from `source`, so it has to leave from the owner's client.
+
             gave = clientExec(src, 'give', house, targetSrc) and true or false
             has  = qsHasKey(targetSrc, house)
         end
-        -- nil means qs offers no CheckHasMetaKey to ask with, so the call above is taken at its word.
+         
         if has == true or (has == nil and gave) then
             refreshHomes(src, targetSrc)
             return true
@@ -1095,7 +890,7 @@ function housing.giveKey(src, id, targetSrc)
             return exports.LNS_Housing:CheckPermission(src, 'house', p, 'manage')
         end)
         if not okPerm or not allowed then return false end
-        -- GiveKey now takes targetSource (server ID) per the updated export API.
+         
         local ok, res = pcall(function() return exports.LNS_Housing:GiveKey(p, targetSrc) end)
         if ok and res ~= false then
             refreshHomes(src, targetSrc)
@@ -1123,12 +918,6 @@ function housing.giveKey(src, id, targetSrc)
     return false
 end
 
----Revoke a key holder by their identifier (citizenid), as returned by housing.keyHolders.
----Ownership-gated; the holder id must be a non-empty string or number. True on apparent success.
----@param src number owner source
----@param id any property id (client-echoed)
----@param holderId string holder citizenid
----@return boolean
 function housing.removeKey(src, id, holderId)
     if not caps().keyManage or not ownsProperty(src, id) then return false end
     if (type(holderId) ~= 'string' and type(holderId) ~= 'number') or holderId == '' then return false end
@@ -1148,8 +937,7 @@ function housing.removeKey(src, id, holderId)
     elseif ACTIVE == 'qs-housing' then
         local house = qsHouseName(p)
         if not house then return false end
-        -- RemoveMetaKey takes the holder's server id, not their citizenid: the key is an
-        -- inventory item, so it can only be taken back off someone online to take it from.
+
         local holderSrc = tonumber(holderId)
         if not holderSrc or holderSrc < 1 or holderSrc % 1 ~= 0 then
             holderSrc = player.getSourceByIdentifier(tostring(holderId))
@@ -1165,8 +953,7 @@ function housing.removeKey(src, id, holderId)
             return exports.LNS_Housing:CheckPermission(src, 'house', p, 'manage')
         end)
         if not okPerm or not allowed then return false end
-        -- RemoveKey now takes targetSource (server ID) per the updated export API.
-        -- holderId is a citizenid (from keyHolders), so resolve to a server source first.
+
         local holderSrc = tonumber(holderId)
         if not holderSrc or holderSrc < 1 or holderSrc % 1 ~= 0 then
             holderSrc = player.getSourceByIdentifier(tostring(holderId))

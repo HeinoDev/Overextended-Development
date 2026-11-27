@@ -1,21 +1,5 @@
----@class FrameworkInfo
----@field name 'qbx'|'qb'|'esx'|'ox'|'nd' Detected framework identifier.
----@field qb boolean True for both QBox and QBCore, whose player objects share a shape. False on
----ox_core and ND, which share nothing with them - never use it as a stand-in for "not ESX".
----@field core any Live core object (QBCore's, or the ESX shared object). Nil on QBox, ox_core and
----ND, none of which has one: everything they need is a discrete export.
----@field aicore boolean True when AI Core (ai-core) answers as qbx_core. Its Qbox bridge carries
----the qbx path; bridges branch on this only where AI Core's own API is needed.
+ 
 
----Detects the running player framework and returns a populated FrameworkInfo, or nil when no
----supported framework is started. ND is checked first: it ships esx and qb compatibility shims,
----and while the `provide` lines that would alias them are commented out upstream (they "could
----interfere with resources checking if the resources are started"), checking ND first keeps this
----correct if that ever changes. QBox is checked before qb-core so it is driven through its own
----exports rather than through the qb-core compatibility layer it provides. ox_core is checked
----before qb-core for the same reason, though it ships no compatibility layer to be caught by.
----AI Core provides qbx_core, qb-core and es_extended, so it is detected inside the QBox branch.
----@return FrameworkInfo|nil
 local function detect()
     if GetResourceState('ND_Core') == 'started' then
         return { name = 'nd', qb = false }
@@ -35,7 +19,6 @@ local function detect()
     return nil
 end
 
----@type FrameworkInfo|nil Detection result; nil aborts the resource load below.
 local info = detect()
 
 if not info then
@@ -67,9 +50,8 @@ if info.name == 'ox' then
     print([[
 ^3[SD-PHONE] Running on ox_core.^0
 ^3Set the group types the phone should treat as jobs and gangs in configs/framework.lua.^0
-^3Not yet wired: employee and owner NAMES come back blank in the Services roster, the MDT people^0
-^3search and Homes offline lookups, and jail features stay off. Identity, cash and bank, jobs,^0
-^3gangs and society balances all work.^0
+^3Identity, money, jobs, gangs, society balances and offline character name lookups are supported.^0
+^3Jail features remain unavailable on ox_core.^0
 ^3Please report anything wrong at github.com/Samuels-Development/sd-phone/issues^0
     ]])
 end

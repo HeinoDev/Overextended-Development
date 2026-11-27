@@ -1,19 +1,13 @@
----@type table Framework detection (bridge.shared.framework): the AI Core flag.
+ 
 local framework = require 'bridge.shared.framework'
 
----@type string[] Supported vehicle-key resources, in detection-priority order. ai-vehiclekeys comes
----first because it provides the qbx_vehiclekeys name, which then reads as started.
 local RESOURCES = {
     'ai-vehiclekeys', 'qbx_vehiclekeys', 'qb-vehiclekeys', 'qs-vehiclekeys', 'Renewed-Vehiclekeys',
     'dusa_vehiclekeys', 'wasabi_carlock', 'vehicles_keys', 'mk_vehiclekeys',
 }
 
----@type table Vehicle-lock module; the table returned at end of file. Reads and toggles lock
----state on the live entity found by plate; returns nil for vehicles not streamed nearby.
 local M = {}
 
----Resource name of the running key system, or nil. Checked at call time.
----@return string|nil
 function M.active()
     for i = 1, #RESOURCES do
         if GetResourceState(RESOURCES[i]) == 'started' then return RESOURCES[i] end
@@ -21,17 +15,10 @@ function M.active()
     return nil
 end
 
----Normalise a plate for comparison: trailing whitespace stripped, uppercased. Non-strings
----normalise to ''.
----@param p any candidate plate value
----@return string normalised plate ('' when unusable)
 local function norm(p)
     return type(p) == 'string' and (p:gsub('%s+$', ''):upper()) or ''
 end
 
----The spawned vehicle entity for a plate, or nil if none is streamed nearby.
----@param plate string
----@return number|nil veh
 local function findByPlate(plate)
     local want = norm(plate)
     if want == '' then return nil end
@@ -43,10 +30,6 @@ local function findByPlate(plate)
     return nil
 end
 
----Live lock state for a plate, read off the spawned entity: status 0 reads as undeterminable,
----1 unlocked, 2+ locked. Returns nil when no key system is running.
----@param plate string
----@return boolean|nil locked true = locked, false = unlocked, nil = undeterminable
 function M.isLocked(plate)
     if not M.active() then return nil end
     local veh = findByPlate(plate)
@@ -56,10 +39,6 @@ function M.isLocked(plate)
     return status >= 2
 end
 
----Flashes both hazard indicators twice when locking, once when unlocking. Runs in its own
----thread.
----@param veh number
----@param locked boolean
 local function blip(veh, locked)
     local flashes = locked and 2 or 1
     CreateThread(function()
@@ -74,8 +53,6 @@ local function blip(veh, locked)
     end)
 end
 
----A quick headlight flash. Runs in its own thread.
----@param veh number
 local function fobLights(veh)
     CreateThread(function()
         SetVehicleLights(veh, 2)
@@ -86,14 +63,6 @@ local function fobLights(veh)
     end)
 end
 
----Lock or unlock the nearby spawned vehicle for a plate, requesting network control first. Fires
----qbx_vehiclekeys' own lock path when active, Renewed-Vehiclekeys' `vehicleLock` statebag, or asks
----the server to lock it through ai-vehiclekeys; the rest (wasabi_carlock, dusa_vehiclekeys,
----qs-vehiclekeys, qb) read the door lock straight off the entity, so they get the native door lock +
----hazard flash. nil when not streamed nearby or the key system refused.
----@param plate string
----@param locked boolean true = lock, false = unlock
----@return boolean|nil locked the applied state, or nil if no nearby entity
 function M.setLocked(plate, locked)
     local veh = findByPlate(plate)
     if not veh then return nil end
@@ -114,8 +83,10 @@ function M.setLocked(plate, locked)
         PlaySoundFromEntity(-1, 'Remote_Control_Fob', veh, 'PI_Menu_Sounds', false, 0)
         fobLights(veh)
     elseif sys == 'Renewed-Vehiclekeys' then
-        Entity(veh).state:set('vehicleLock', { lock = lockstate, sound = true }, true)
+        local applied = lib.callback.await('sd-phone:server:garages:setLock', false, NetworkGetNetworkIdFromEntity(veh), locked)
+        if applied == nil then return nil end
         fobLights(veh)
+        return applied
     else
         SetVehicleDoorsLocked(veh, lockstate)
         blip(veh, locked)
@@ -123,10 +94,6 @@ function M.setLocked(plate, locked)
     return locked
 end
 
----Grant the player keys to a vehicle on whichever key resource is running. No-op when none is, and
----on AI Core, where the server already handed them out through ai-core's key layer.
----@param plate string
----@param veh number vehicle entity
 function M.giveKeys(plate, veh)
     if framework.aicore then return end
 
