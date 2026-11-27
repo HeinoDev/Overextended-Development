@@ -4,7 +4,6 @@ local disableManualShutdown = GetConvarInt('pe-basicloading:disableAutoShutdown'
 local function shutdownHandler()
     if firstSpawn then return end
     firstSpawn = true
-    SendLoadingScreenMessage(json.encode({fullyLoaded = true}))
     ShutdownLoadingScreenNui(true)
 end
 

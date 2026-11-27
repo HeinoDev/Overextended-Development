@@ -165,7 +165,7 @@ end)
 --- seperating this so if people use different methods they can customize
 --- it to their need as this will likely never be changed
 --- but you can integrate the below state bag to your death resources.
---- LocalPlayer.state:set('isDead', true or false, false)
+--- setVoiceState('isDead', true or false, false)
 function isDead()
 	if LocalPlayer.state.isDead then
 		return true
@@ -207,7 +207,7 @@ RegisterCommand('+radiotalk', function()
 			end
 			CreateThread(function()
 				TriggerEvent("pma-voice:radioActive", true)
-				LocalPlayer.state:set("radioActive", true, true);
+				setVoiceState("radioActive", true, true);
 				local checkFailed = false
 				while radioPressed do
 					local ped = PlayerPedId()
@@ -249,7 +249,7 @@ RegisterCommand('-radiotalk', function()
 		MumbleClearVoiceTargetPlayers(voiceTarget)
 		addVoiceTargets(callData)
 		TriggerEvent("pma-voice:radioActive", false)
-		LocalPlayer.state:set("radioActive", false, true);
+		setVoiceState("radioActive", false, true);
 		playMicClicks(false)
 		if GetConvarInt('voice_enableRadioAnim', 1) == 1 then
 			StopAnimTask(PlayerPedId(), radioAnim.dict, radioAnim.anim, -4.0)
@@ -298,7 +298,7 @@ end
 local function addRadioDisableBit(bit)
 	local curVal = LocalPlayer.state.disableRadio or 0
 	curVal = curVal | bit
-	LocalPlayer.state:set("disableRadio", curVal, true)
+	setVoiceState("disableRadio", curVal, true)
 end
 exports("addRadioDisableBit", addRadioDisableBit)
 
@@ -307,7 +307,7 @@ exports("addRadioDisableBit", addRadioDisableBit)
 local function removeRadioDisableBit(bit)
 	local curVal = LocalPlayer.state.disableRadio or 0
 	curVal = curVal & (~bit)
-	LocalPlayer.state:set("disableRadio", curVal, true)
+	setVoiceState("disableRadio", curVal, true)
 end
 exports("removeRadioDisableBit", removeRadioDisableBit)
 

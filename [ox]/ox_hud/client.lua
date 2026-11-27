@@ -6,7 +6,7 @@ local state = LocalPlayer.state
 local statuses = {}
 local previous = {}
 local navigation = false
-local compass = GetResourceKvpInt('compassOff') ~= 1
+local compass = false
 local clock = GetResourceKvpInt('clockOff') ~= 1
 local menu = false
 local nextLocation = 0
@@ -93,7 +93,7 @@ end)
 RegisterNUICallback('settings', function(data, cb)
     if type(data) ~= 'table' then cb({}) return end
     hidden = data.hidden == true
-    compass = data.compass == true
+    compass = false
     clock = data.clock == true
     useMph = data.mph == true
     SetResourceKvpInt('hidden', hidden and 1 or 0)

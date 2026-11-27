@@ -708,6 +708,10 @@ ${JSON.stringify(invalidVehicles, null, 2)}^0`
     for (const name in Statuses) {
       const status = Statuses[name];
       if (!status?.onTick) continue;
+      if (GetConvarInt("ox:development", 0) === 1 && (name === "hunger" || name === "thirst")) {
+        OxPlayer.setStatus(name, 0);
+        continue;
+      }
       const curValue = OxPlayer.getStatus(name) ?? status.default;
       const newValue = curValue + status.onTick;
       OxPlayer.setStatus(name, newValue < 0 ? 0 : newValue > 100 ? 100 : Number.parseFloat(newValue.toPrecision(8)));
@@ -885,7 +889,6 @@ ${JSON.stringify(invalidVehicles, null, 2)}^0`
       StopPlayerSwitch();
     }
     if (GetIsLoadingScreenActive()) {
-      SendLoadingScreenMessage('{"fullyLoaded": true}');
       ShutdownLoadingScreenNui();
     }
     NetworkStartSoloTutorialSession();
