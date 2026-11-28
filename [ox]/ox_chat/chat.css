@@ -27,8 +27,8 @@
   background: transparent !important;
   transition: opacity 180ms ease !important;
 }
-.chat-messages { margin: 0; padding: 2px; height: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
-.chat-messages::-webkit-scrollbar { display: none; }
+.chat-messages { margin: 0; padding: 2px; height: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5c5f66 transparent; }
+.chat-input textarea, .suggestions { scrollbar-width: thin; scrollbar-color: #5c5f66 transparent; }
 .msg {
   margin: 0 0 6px; padding: 8px 12px; max-width: 100%; height: auto;
   border: 1px solid var(--ox-line); border-radius: 8px;

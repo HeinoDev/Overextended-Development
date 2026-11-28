@@ -1,20 +1,20 @@
-DisplayedVehicles = GlobalState['DisplayedVehicles']
+DisplayedVehicles = GlobalState['DisplayedVehicles'] or {}
 DisplayVehicle = {}
 
 VehicleData = setmetatable({}, {
-	__index = function(self, index)
-		local data = Ox.GetVehicleData(index)
+    __index = function(self, index)
+        local data = Ox.GetVehicleData(index)
 
-		if data then
-			data = {
-				name = data.name,
-				price = data.price,
-			}
+        if data then
+            data = {
+                name = data.name,
+                price = data.price,
+            }
 
-			self[index] = data
-			return data
-		end
-	end
+            self[index] = data
+            return data
+        end
+    end,
 })
 
 lib.locale()
@@ -22,7 +22,7 @@ lib.locale()
 function SetStatsUi(data)
     SendNUIMessage({
         action = 'setStatsVisible',
-        data = data
+        data = data,
     })
 end
 
@@ -44,7 +44,13 @@ CreateThread(function()
 
         if closeVehicle then
             BeginTextCommandDisplayHelp('FloatingNotification')
-            AddTextEntry('FloatingNotification', ('%s - ~g~$%s'):format(VehicleData[closeVehicle.model]?.name, closeVehicle.price))
+            AddTextEntry(
+                'FloatingNotification',
+                ('%s - ~g~%s'):format(
+                    (VehicleData[closeVehicle.model] and VehicleData[closeVehicle.model].name or closeVehicle.model),
+                    DealerMoney(closeVehicle.price)
+                )
+            )
             EndTextCommandDisplayHelp(2, false, false, -1)
             SetFloatingHelpTextWorldPosition(1, closeVehicle.vehPos.x, closeVehicle.vehPos.y, closeVehicle.vehPos.z + 1)
             SetFloatingHelpTextStyle(1, 1, 2, -1, 3, 0)
@@ -53,12 +59,15 @@ CreateThread(function()
 end)
 
 AddStateBagChangeHandler('DisplayedVehicles', 'global', function(bagName, key, value, reserved, replicated)
-    DisplayedVehicles = value
+    DisplayedVehicles = value or {}
 end)
 
 AddStateBagChangeHandler('frozen', '', function(bagName, key, value, reserved, replicated)
     local entity = GetEntityFromStateBagName(bagName)
 
+    if entity == 0 or not IsEntityAVehicle(entity) then
+        return
+    end
     SetVehicleHandbrake(entity, value)
 
     if value then
@@ -79,7 +88,7 @@ lib.onCache('vehicle', function(vehicle)
         end
 
         if displayedVehicle then
-            SetStatsUi({displayedVehicle.model, displayedVehicle.price})
+            SetStatsUi({ displayedVehicle.model, displayedVehicle.price })
         end
     else
         SetStatsUi(false)
@@ -90,20 +99,21 @@ RegisterNUICallback('getBlacklistedVehicles', function(_, cb)
     cb(ImportBlacklist)
 end)
 
--- Loads the locales into UI on startup
 RegisterNUICallback('loadLocale', function(_, cb)
     cb(1)
     local resource = GetCurrentResourceName()
     local locale = GetConvar('ox:locale', 'en')
-    local JSON = LoadResourceFile(resource, ('locales/%s.json'):format(locale)) or LoadResourceFile(resource, 'locales/en.json')
-    SendNUIMessage({
-        action = 'setLocale',
-        data = json.decode(JSON)
-    })
+    local JSON = LoadResourceFile(resource, ('locales/%s.json'):format(locale))
+        or LoadResourceFile(resource, 'locales/en.json')
+    local translations = json.decode(JSON)
+    translations.language = locale
+    SendNUIMessage({ action = 'setLocale', data = translations })
 end)
 
 function CloseUi(_, cb)
-    if cb then cb(1) end
+    if cb then
+        cb(1)
+    end
 
     SetNuiFocus(false, false)
     SetNuiFocusKeepInput(false)
@@ -121,3 +131,9 @@ function CloseUi(_, cb)
 end
 
 RegisterNUICallback('exit', CloseUi)
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource == GetCurrentResourceName() then
+        CloseUi()
+    end
+end)

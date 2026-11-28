@@ -15,7 +15,6 @@ import { ModalsProvider } from '@mantine/modals';
 if (isEnvBrowser()) {
   const root = document.getElementById('root');
 
-  // https://i.imgur.com/iPTAdYV.png - Night time img
   root!.style.backgroundImage = 'url("https://i.imgur.com/3pzRj9n.png")';
   root!.style.backgroundSize = 'cover';
   root!.style.backgroundRepeat = 'no-repeat';
@@ -33,7 +32,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                 size: 'xs',
                 centered: true,
                 transition: 'slide-up',
-                // Modals would overflow the page with slide-up transition
+                transitionDuration: 180,
                 styles: { inner: { overflow: 'hidden' } },
               }}
             >

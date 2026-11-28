@@ -1,6 +1,5 @@
 import { AppShell, Center, Transition } from '@mantine/core';
 import { Routes, Route } from 'react-router-dom';
-import { useExitListener } from '../../hooks/useExitListener';
 import { useNuiEvent } from '../../hooks/useNuiEvent';
 import { useAppDispatch, useAppSelector } from '../../state';
 import Nav from './components/nav';
@@ -20,14 +19,13 @@ const Management: React.FC = () => {
     }
   );
 
-  useExitListener(dispatch.visibility.setManagementVisible);
 
   return (
-    <Center sx={{ height: '100%', position: 'absolute', width: '100%' }}>
-      <Transition transition="slide-up" mounted={visible}>
+    <Center sx={{ height: '100%', position: 'fixed', inset: 0, width: '100%', pointerEvents: 'none' }}>
+      <Transition transition="slide-up" mounted={visible} duration={180} exitDuration={150}>
         {(style) => (
           <AppShell
-            style={style}
+            style={{ ...style, pointerEvents: 'auto' }}
             padding={0}
             fixed={false}
             styles={(theme) => ({

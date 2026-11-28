@@ -1,6 +1,5 @@
 import { Box, Button, createStyles, Stack, Title, Transition } from '@mantine/core';
-import { useExitListener } from '../../hooks/useExitListener';
-import { useAppDispatch, useAppSelector } from '../../state';
+import { useAppSelector } from '../../state';
 import StatBar from './components/StatBar';
 import Color from './components/Color';
 import PurchaseModal from './components/PurchaseModal';
@@ -10,6 +9,9 @@ import { vehicleTypeToGroup } from '../../state/models/vehicles';
 
 const useStyles = createStyles((theme) => ({
   wrapper: {
+    position: 'fixed',
+    inset: 0,
+    pointerEvents: 'none',
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'center',
@@ -19,6 +21,7 @@ const useStyles = createStyles((theme) => ({
   },
 
   box: {
+    pointerEvents: 'auto',
     height: 'fit-content',
     width: 300,
     backgroundColor: theme.colors.dark[7],
@@ -31,23 +34,20 @@ const useStyles = createStyles((theme) => ({
 const Vehicle: React.FC = () => {
   const { classes } = useStyles();
   const { locale } = useLocales();
-  const dispatch = useAppDispatch();
   const topStats = useAppSelector((state) => state.topStats);
   const vehicleVisibility = useAppSelector((state) => state.visibility.vehicle);
   const vehicleData = useAppSelector((state) => state.vehicleData);
   const [opened, setOpened] = useState(false);
 
-  useExitListener(dispatch.visibility.setVehicleVisible);
-
   const getVehicleStat = useMemo(
     () => (key: 'speed' | 'handling' | 'braking' | 'acceleration') => {
       return (vehicleData[key] / topStats[vehicleTypeToGroup[vehicleData.type]][key]) * 100;
     },
-    [vehicleData]
+    [vehicleData, topStats]
   );
 
   return (
-    <Transition mounted={vehicleVisibility} transition="slide-left">
+    <Transition mounted={vehicleVisibility} transition="slide-left" duration={180} exitDuration={150}>
       {(style) => (
         <Box style={style} className={classes.wrapper}>
           <Box className={classes.box}>

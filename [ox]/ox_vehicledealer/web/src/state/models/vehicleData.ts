@@ -30,28 +30,11 @@ export const vehicleData = createModel<RootModel>()({
   },
   effects: (dispatch) => ({
     getVehicleData(payload: string) {
-      try {
-        const vehicle = { ...store.getState().vehicles[payload], model: payload };
-        fetchNui('clickVehicle', vehicle);
-        dispatch.vehicleData.setState(vehicle);
-      } catch {
-        const vehicleData: SelectedVehicle = {
-          acceleration: 73.5,
-          braking: 40.0,
-          speed: 57.3,
-          handling: 20.3,
-          make: 'Dinka',
-          name: 'Blista',
-          model: 'blista',
-          type: 'automobile',
-          price: 9500,
-          seats: 4,
-          doors: 4,
-          weapons: false,
-          class: 0,
-        };
-        dispatch.vehicleData.setState(vehicleData);
-      }
+      const data = store.getState().vehicles[payload];
+      if (!data) return;
+      const vehicle = { ...data, model: payload };
+      dispatch.vehicleData.setState(vehicle);
+      void fetchNui('clickVehicle', vehicle);
     },
     getSingleVehicle(payload: string) {
       return store.getState().vehicles[payload];

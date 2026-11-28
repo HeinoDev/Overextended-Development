@@ -13,6 +13,4 @@ client_scripts {
 	'client/**/*.lua'
 }
 
--- server_scripts {
--- 	'server/**/*.lua'
--- }
+dependency 'ox_lib'

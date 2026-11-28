@@ -11,6 +11,9 @@ import { formatNumber } from '../../utils/formatNumber';
 
 const useStyles = createStyles((theme) => ({
   wrapper: {
+    position: 'fixed',
+    inset: 0,
+    pointerEvents: 'none',
     display: 'flex',
     flexDirection: 'column',
     justifyContent: 'center',
@@ -20,6 +23,7 @@ const useStyles = createStyles((theme) => ({
   },
 
   box: {
+    pointerEvents: 'auto',
     height: 'fit-content',
     width: 300,
     backgroundColor: theme.colors.dark[7],
@@ -34,6 +38,7 @@ const Popup: React.FC = () => {
   const { locale } = useLocales();
   const dispatch = useAppDispatch();
   const [visible, setVisible] = useState(false);
+  const interactiveUi = useAppSelector((state) => state.visibility.browser || state.visibility.vehicle || state.visibility.management);
   const topStats = useAppSelector((state) => state.topStats);
   const [vehicle, setVehicle] = useState<VehicleData>({
     name: '',
@@ -53,8 +58,8 @@ const Popup: React.FC = () => {
   useNuiEvent('setStatsVisible', (data: [string, number] | false) => {
     if (!data) return setVisible(false);
     const vehicle = dispatch.vehicleData.getSingleVehicle(data[0]);
-    vehicle.price = data[1];
-    setVehicle(vehicle);
+    if (!vehicle) return setVisible(false);
+    setVehicle({ ...vehicle, price: data[1] });
     setVisible(true);
   });
 
@@ -62,11 +67,11 @@ const Popup: React.FC = () => {
     () => (key: 'speed' | 'handling' | 'braking' | 'acceleration') => {
       return (vehicle[key] / topStats[vehicleTypeToGroup[vehicle.type]][key]) * 100;
     },
-    [vehicle]
+    [vehicle, topStats]
   );
 
   return (
-    <Transition mounted={visible} transition="slide-left">
+    <Transition mounted={visible && !interactiveUi} transition="slide-left" duration={180} exitDuration={150}>
       {(style) => (
         <Box style={style} className={classes.wrapper}>
           <Box className={classes.box}>

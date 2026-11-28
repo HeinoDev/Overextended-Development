@@ -52,8 +52,8 @@ export const vehicleTypeToGroup: Record<VehicleType, TopStatsKey> = {
 
 const gameVehicles: Vehicles = await (async () => {
   if (!isEnvBrowser()) {
-    const resp = await fetch(`nui://ox_core/shared/files/vehicles.json`, {
-      method: 'post',
+    const resp = await fetch(`https://cfx-nui-ox_core/common/data/vehicles.json`, {
+      method: 'get',
       headers: {
         'Content-Type': 'application/json; charset=UTF-8',
       },

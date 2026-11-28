@@ -17,7 +17,7 @@ const PurchaseModal: React.FC<Props> = ({ opened, setOpened, vehicle, price }) =
   const dispatch = useAppDispatch();
 
   return (
-    <Modal title="Purchase vehicle" opened={opened} onClose={() => setOpened(false)}>
+    <Modal transition="slide-up" transitionDuration={180} title={locale.ui.purchase_modal.purchase_vehicle} opened={opened} onClose={() => setOpened(false)}>
       <Text>
         {locale.ui.purchase_modal.purchase_confirm
           .replace('%s', `${vehicle.make} ${vehicle.name}`)

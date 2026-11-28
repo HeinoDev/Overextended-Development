@@ -4,6 +4,7 @@ import { useNuiEvent } from '../hooks/useNuiEvent';
 import { debugData } from '../utils/debugData';
 import { fetchNui } from '../utils/fetchNui';
 import { isEnvBrowser } from '../utils/misc';
+import { setMoneyLocale } from '../utils/formatNumber';
 
 debugData([
   {
@@ -198,7 +199,10 @@ const LocaleProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =
     fetchNui('loadLocale');
   }, []);
 
-  useNuiEvent('setLocale', async (data: Locale) => setLocale(data));
+  useNuiEvent('setLocale', (data: Locale & { language?: string }) => {
+    setMoneyLocale(data.language || 'en');
+    setLocale(data);
+  });
 
   return <LocaleCtx.Provider value={{ locale, setLocale }}>{children}</LocaleCtx.Provider>;
 };

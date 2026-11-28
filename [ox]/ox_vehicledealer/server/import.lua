@@ -1,4 +1,5 @@
 local function import(player, property, restrictions, data)
+    if type(data.model) ~= 'string' then return false, 'model_not_found' end
     local vehicleData = VehicleData[data.model]
     if not vehicleData then
         return false, 'model_not_found'
@@ -8,17 +9,17 @@ local function import(player, property, restrictions, data)
 
     local response, msg = exports.ox_property:transaction(player.source, ('%s Import'):format(vehicleData.name), {
         amount = vehicleData.price,
-        from = {name = player.name, identifier = player.charid},
-        to = {name = property.groupName or property.ownerName, identifier = property.group or property.owner}
+        from = {name = player.name, identifier = player.charId},
+        to = {}
     })
 
     if not response then
         return false, msg
     end
 
-    local vehicle = Ox.CreateVehicle({
+    local created, vehicle = pcall(Ox.CreateVehicle, {
         model = data.model,
-        owner = player.charid,
+        owner = player.charId,
         properties = {
             color1 = data.color1,
             color2 = data.color2,
@@ -28,7 +29,9 @@ local function import(player, property, restrictions, data)
         },
     }, GetEntityCoords(player.ped), GetEntityHeading(player.ped))
 
-    if not vehicle then
+    if not created or not vehicle then
+        local account = player.getAccount()
+        if account then account.addBalance({ amount = vehicleData.price, message = 'Failed vehicle import refund' }) end
         return false, 'vehicle_failed_to_create'
     end
 
@@ -44,7 +47,8 @@ local function import(player, property, restrictions, data)
     return true, 'vehicle_purchased'
 end
 
-lib.callback.register('ox_vehicledealer:import', function(source, action, data)
+RegisterDealerCallback('ox_vehicledealer:import', function(source, action, data)
+    if type(data) ~= 'table' or type(data.property) ~= 'string' or type(data.componentId) ~= 'number' then return false, 'invalid_data' end
     local permitted, msg = exports.ox_property:isPermitted(source, data.property, data.componentId, 'import')
 
     if not permitted or permitted > 1 then
@@ -52,7 +56,7 @@ lib.callback.register('ox_vehicledealer:import', function(source, action, data)
     end
 
     local player = Ox.GetPlayer(source)
-    local property = exports.ox_property:getPropertyData(data.property) --[[@as OxPropertyObject]]
+    local property = exports.ox_property:getPropertyData(data.property)
     local component = property.components[data.componentId]
     if action == 'import' then
         return import(player, property, component.restrictions, data)

@@ -13,8 +13,8 @@ interface VehicleTopStats {
 
 const stats: Record<TopStatsKey, VehicleTopStats> = await (async () => {
   if (!isEnvBrowser()) {
-    const resp = await fetch(`nui://ox_core/shared/files/topVehicleStats.json`, {
-      method: 'post',
+    const resp = await fetch(`https://cfx-nui-ox_core/common/data/vehicleStats.json`, {
+      method: 'get',
       headers: {
         'Content-Type': 'application/json; charset=UTF-8',
       },

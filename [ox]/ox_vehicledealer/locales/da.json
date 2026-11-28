@@ -1,0 +1,57 @@
+{
+  "ui": {
+    "confirm": "Bekræft",
+    "cancel": "Annuller",
+    "vehicle_category": "Køretøjskategori",
+    "no_vehicle_category": "Ingen sådan køretøjskategori",
+    "vehicles": "Køretøjer",
+    "no_vehicles_found": "Ingen køretøjer fundet",
+    "filters": {
+      "advanced_filters": "Avancerede filtre",
+      "max_price": "Maksimal pris",
+      "seats": "Sæder",
+      "doors": "Døre"
+    },
+    "vehicle_info": {
+      "color_primary": "Primær farve",
+      "color_secondary": "Sekundær farve",
+      "speed": "Hastighed",
+      "acceleration": "Acceleration",
+      "braking": "Bremser",
+      "handling": "Køreegenskaber",
+      "purchase": "Køb"
+    },
+    "purchase_modal": {
+      "purchase_vehicle": "Køb køretøj",
+      "purchase_confirm": "Bekræft køb af %s for %d?"
+    },
+    "management": {
+      "stock": "Lager",
+      "gallery": "Udstilling",
+      "exit": "Luk",
+      "vehicle_price": "Køretøjspris"
+    },
+    "management_gallery": {
+      "add_vehicle": "Tilføj udstillingskøretøj",
+      "remove_vehicle": "Fjern køretøj",
+      "modal": {
+        "vehicle_select": "Køretøj",
+        "vehicle_select_description": "Vælg et køretøj fra lageret til udstilling",
+        "vehicle_nothing_found": "Køretøjet findes ikke på lageret",
+        "vehicle_price_description": "Standard er engrosprisen"
+      }
+    },
+    "stock": {
+      "vehicle_make": "Mærke",
+      "vehicle_name": "Navn",
+      "vehicle_price": "Pris",
+      "vehicle_wholesale": "Engros",
+      "vehicle_plate": "Nummerplade",
+      "vehicle_in_gallery": "Køretøjet er udstillet",
+      "edit": "Rediger",
+      "sell": "Sælg",
+      "vehicle_sell": "Sælg køretøj",
+      "vehicle_sell_text": "Vil du sælge %s (%s) for %d?"
+    }
+  }
+}

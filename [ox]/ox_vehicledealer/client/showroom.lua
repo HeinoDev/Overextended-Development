@@ -1,17 +1,61 @@
 exports.ox_property:registerComponentAction('showroom', function(component)
-    local options = {}
+    local property = exports.ox_property:getPropertyData(component.property)
+    local catalogue = component.catalog and BuildDealerCatalog(component, property)
+    local options = catalogue and catalogue.options or {}
     local subMenus = {}
     local componentVehicles, msg = lib.callback.await('ox_vehicledealer:showroom', 100, 'get_vehicles', {
         property = component.property,
-        componentId = component.componentId
+        componentId = component.componentId,
     })
 
     if msg then
-        lib.notify({title = msg, type = componentVehicles and 'success' or 'error'})
+        lib.notify({ title = msg, type = componentVehicles and 'success' or 'error' })
     end
-    if not componentVehicles then return end
+    if not componentVehicles then
+        return
+    end
 
     local permitted = exports.ox_property:isPermitted()
+
+    if cache.seat ~= -1 then
+        for _, displayed in pairs(DisplayedVehicles) do
+            if displayed.property == component.property and displayed.component == component.componentId then
+                local vehicle = displayed
+                local name = VehicleData[vehicle.model] and VehicleData[vehicle.model].name or vehicle.model
+                options[#options + 1] = {
+                    title = ('%s - %s'):format(name, DealerMoney(vehicle.price)),
+                    description = 'Purchase displayed vehicle',
+                    icon = 'car',
+                    onSelect = function()
+                        if
+                            lib.alertDialog({
+                                header = name,
+                                content = ('Purchase for %s?'):format(DealerMoney(vehicle.price)),
+                                cancel = true,
+                            }) ~= 'confirm'
+                        then
+                            return
+                        end
+                        local success, message = lib.callback.await('ox_vehicledealer:showroom', 100, 'buy_vehicle', {
+                            property = component.property,
+                            componentId = component.componentId,
+                            id = vehicle.id,
+                        })
+                        if message then
+                            lib.notify({ title = message, type = success and 'success' or 'error' })
+                        end
+                    end,
+                }
+            end
+        end
+        if #options == 0 and permitted == 2 then
+            options[1] = {
+                title = 'No vehicles on display',
+                description = 'Visit again when the dealer has stock available.',
+                disabled = true,
+            }
+        end
+    end
 
     if cache.seat == -1 then
         local displayedVehicle
@@ -31,13 +75,13 @@ exports.ox_property:registerComponentAction('showroom', function(component)
                     SetStatsUi(false)
                     local response, msg = lib.callback.await('ox_vehicledealer:showroom', 100, 'buy_vehicle', {
                         property = component.property,
-                        componentId = component.componentId
+                        componentId = component.componentId,
                     })
 
                     if msg then
-                        lib.notify({title = msg, type = response and 'success' or 'error'})
+                        lib.notify({ title = msg, type = response and 'success' or 'error' })
                     end
-                end
+                end,
             }
         end
 
@@ -49,13 +93,13 @@ exports.ox_property:registerComponentAction('showroom', function(component)
                     local response, msg = lib.callback.await('ox_vehicledealer:showroom', 100, 'store_vehicle', {
                         property = component.property,
                         componentId = component.componentId,
-                        properties = lib.getVehicleProperties(cache.vehicle)
+                        properties = lib.getVehicleProperties(cache.vehicle),
                     })
 
                     if msg then
-                        lib.notify({title = msg, type = response and 'success' or 'error'})
+                        lib.notify({ title = msg, type = response and 'success' or 'error' })
                     end
-                end
+                end,
             }
         end
     end
@@ -71,24 +115,24 @@ exports.ox_property:registerComponentAction('showroom', function(component)
                             plate = v.plate,
                             model = v.model,
                             price = v.price,
-                            gallery = true
+                            gallery = true,
                         }
                     end
                 end
 
                 SendNUIMessage({
                     action = 'setManagementVisible',
-                    data = componentVehicles
+                    data = componentVehicles,
                 })
                 SetNuiFocus(true, true)
-            end
+            end,
         }
 
         if next(componentVehicles) then
             options[#options + 1] = {
                 title = 'Retrieve From Showroom',
                 menu = 'stored_vehicles',
-                metadata = {['Vehicles'] = #componentVehicles}
+                metadata = { ['Vehicles'] = #componentVehicles },
             }
 
             local subOptions = {}
@@ -100,13 +144,13 @@ exports.ox_property:registerComponentAction('showroom', function(component)
                         local response, msg = lib.callback.await('ox_vehicledealer:showroom', 100, 'retrieve_vehicle', {
                             property = component.property,
                             componentId = component.componentId,
-                            id = vehicle.id
+                            id = vehicle.id,
                         })
 
                         if msg then
-                            lib.notify({title = msg, type = response and 'success' or 'error'})
+                            lib.notify({ title = msg, type = response and 'success' or 'error' })
                         end
-                    end
+                    end,
                 }
             end
 
@@ -114,13 +158,13 @@ exports.ox_property:registerComponentAction('showroom', function(component)
                 id = 'stored_vehicles',
                 title = 'Retrieve vehicle',
                 menu = 'component_menu',
-                options = subOptions
+                options = subOptions,
             }
         end
     end
 
-    return {options = options, subMenus = subMenus}, 'contextMenu'
-end, {'All access', 'Customer'})
+    return { options = options, subMenus = subMenus }, 'contextMenu'
+end, { 'All access', 'Customer' })
 
 RegisterNUICallback('changeVehicleStockPrice', function(data, cb)
     cb(1)
@@ -133,14 +177,14 @@ RegisterNUICallback('changeVehicleStockPrice', function(data, cb)
             property = component.property,
             componentId = component.componentId,
             id = data.id,
-            price = data.price
+            price = data.price,
         })
     else
         msg = 'component_mismatch'
     end
 
     if msg then
-        lib.notify({title = msg, type = response and 'success' or 'error'})
+        lib.notify({ title = msg, type = response and 'success' or 'error' })
     end
 end)
 
@@ -177,14 +221,14 @@ RegisterNUICallback('galleryAddVehicle', function(data, cb)
             componentId = component.componentId,
             id = data.vehicle,
             price = data.price,
-            slot = data.slot
+            slot = data.slot,
         })
     else
         msg = 'component_mismatch'
     end
 
     if msg then
-        lib.notify({title = msg, type = response and 'success' or 'error'})
+        lib.notify({ title = msg, type = response and 'success' or 'error' })
     end
 end)
 
@@ -198,14 +242,14 @@ RegisterNUICallback('galleryRemoveVehicle', function(data, cb)
         response, msg = lib.callback.await('ox_vehicledealer:showroom', 100, 'hide_vehicle', {
             property = component.property,
             componentId = component.componentId,
-            id = data.vehicle
+            id = data.vehicle,
         })
     else
         msg = 'component_mismatch'
     end
 
     if msg then
-        lib.notify({title = msg, type = response and 'success' or 'error'})
+        lib.notify({ title = msg, type = response and 'success' or 'error' })
     end
 end)
 
@@ -219,16 +263,18 @@ RegisterNUICallback('sellVehicle', function(id, cb)
         componentVehicles, msg = lib.callback.await('ox_vehicledealer:showroom', 100, 'export', {
             property = component.property,
             componentId = component.componentId,
-            id = id
+            id = id,
         })
     else
         msg = 'component_mismatch'
     end
 
     if msg then
-        lib.notify({title = msg, type = componentVehicles and 'success' or 'error'})
+        lib.notify({ title = msg, type = componentVehicles and 'success' or 'error' })
     end
-    if not (component and componentVehicles) then return end
+    if not (component and componentVehicles) then
+        return
+    end
 
     for k, v in pairs(DisplayedVehicles) do
         if v.property == component.property and v.component == component.componentId then
@@ -237,13 +283,13 @@ RegisterNUICallback('sellVehicle', function(id, cb)
                 plate = v.plate,
                 model = v.model,
                 price = v.price,
-                gallery = true
+                gallery = true,
             }
         end
     end
 
     SendNUIMessage({
         action = 'setManagementVisible',
-        data = componentVehicles
+        data = componentVehicles,
     })
 end)

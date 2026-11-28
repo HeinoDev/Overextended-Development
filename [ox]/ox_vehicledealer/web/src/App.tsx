@@ -1,4 +1,3 @@
-import { debugData } from './utils/debugData';
 import VehicleBrowser from './layouts/browser';
 import { useNuiEvent } from './hooks/useNuiEvent';
 import { useState } from 'react';
@@ -10,13 +9,16 @@ import Dev from './layouts/dev';
 import { isEnvBrowser } from './utils/misc';
 import { vehicleClasses } from './state/models/filters';
 import Popup from './layouts/popup';
-import vehicle from './layouts/vehicle';
 
 export default function App() {
   const [categories, setCategories] = useState<string[]>(['']);
   const dispatch = useAppDispatch();
 
-  useExitListener(dispatch.visibility.setBrowserVisible);
+  useExitListener(() => {
+    dispatch.visibility.setBrowserVisible(false);
+    dispatch.visibility.setVehicleVisible(false);
+    dispatch.visibility.setManagementVisible(false);
+  });
 
   useNuiEvent(
     'setVisible',

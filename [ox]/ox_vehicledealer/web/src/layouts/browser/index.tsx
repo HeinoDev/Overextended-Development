@@ -4,21 +4,13 @@ import VehicleList from './components/VehicleList';
 import TopNav from './components/TopNav';
 import { useAppSelector } from '../../state';
 import { useLocales } from '../../providers/LocaleProvider';
-import { debugData } from '../../utils/debugData';
-
-// debugData([
-//   {
-//     action: 'setBrowserVisible',
-//     data: true,
-//   },
-// ]);
 
 const VehicleBrowser: React.FC<{ categories: string[] }> = ({ categories }) => {
   const browserVisibility = useAppSelector((state) => state.visibility.browser);
   const { locale } = useLocales();
 
   return (
-    <Transition mounted={browserVisibility} transition="slide-right">
+    <Transition mounted={browserVisibility} transition="slide-right" duration={180} exitDuration={150}>
       {(style) => (
         <Navbar
           height="100%"
