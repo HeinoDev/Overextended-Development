@@ -1,2 +1,2 @@
-web/*
-!web/build
+web/node_modules/
+web/images/

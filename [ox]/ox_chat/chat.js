@@ -1,14 +1,14 @@
 (() => {
   window.oxChatCleanup?.();
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const states = new WeakMap();
+const states = new WeakSet();
 const observers = [];
 const closingNodes = new Set();
 
 function watchInput(input) {
   if (states.has(input)) return;
   let visible = getComputedStyle(input).display !== 'none';
-  states.set(input, true);
+  states.add(input);
   const observer = new MutationObserver(() => {
     const next = getComputedStyle(input).display !== 'none';
     if (next === visible) return;
@@ -33,16 +33,26 @@ function watchInput(input) {
   observers.push(observer);
 }
 
-function findInput() {
-  document.querySelectorAll('#app .chat-input').forEach(watchInput);
-  document.querySelectorAll('#app .msg:not([data-time])').forEach((message) => {
-    message.dataset.time = new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
-  });
+const timestamp = new Intl.DateTimeFormat('da-DK', { hour: '2-digit', minute: '2-digit' });
+function enhanceElement(node) {
+  if (node.matches('.chat-input')) watchInput(node);
+  if (node.matches('.msg') && !node.hasAttribute('data-time')) node.dataset.time = timestamp.format(new Date());
 }
-const rootObserver = new MutationObserver(findInput);
+function enhance(node) {
+  enhanceElement(node);
+  node.querySelectorAll('.chat-input, .msg:not([data-time])').forEach(enhanceElement);
+}
+const rootObserver = new MutationObserver((records) => {
+  for (const record of records) {
+    for (const node of record.addedNodes) {
+      if (node instanceof Element && node.closest('#app')) enhance(node);
+    }
+  }
+});
 rootObserver.observe(document.body, { childList: true, subtree: true });
 observers.push(rootObserver);
 window.oxChatCleanup = () => { observers.forEach((observer) => observer.disconnect()); closingNodes.forEach((node) => node.remove()); };
-findInput();
+const app = document.getElementById('app');
+if (app) enhance(app);
 
 })();

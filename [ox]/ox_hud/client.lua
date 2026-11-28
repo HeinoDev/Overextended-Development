@@ -6,12 +6,15 @@ local state = LocalPlayer.state
 local statuses = {}
 local previous = {}
 local navigation = false
+local navigationJson = false
 local compass = false
 local clock = GetResourceKvpInt('clockOff') ~= 1
 local menu = false
 local nextLocation = 0
 local streetName, zoneName = '', ''
 local radarVisible
+local nextSlowUpdate = 0
+local slow = {}
 
 local function percent(value)
     return math.floor(math.max(0, math.min(100, value)) + 0.5)
@@ -47,8 +50,17 @@ local function publish()
             or (talking == true or talking == 1 or NetworkIsPlayerTalking(cache.playerId)) and 'talking' or 'idle'
         current.voiceRange = type(proximity) == 'table' and (proximity.mode or false) or false
         current.speed = vehicle and math.floor(GetEntitySpeed(vehicle) * (useMph and 2.236936 or 3.6) + 0.5) or false
-        current.fuel = vehicle and DoesVehicleUseFuel(vehicle) and percent(GetVehicleFuelLevel(vehicle)) or false
-        current.inset = math.floor((1.0 - GetSafeZoneSize()) * 500 + 0.5) / 10
+        local now = GetGameTimer()
+        if now >= nextSlowUpdate or slow.vehicle ~= vehicle then
+            slow.vehicle = vehicle
+            slow.fuel = vehicle and DoesVehicleUseFuel(vehicle) and percent(GetVehicleFuelLevel(vehicle)) or false
+            slow.inset = math.floor((1.0 - GetSafeZoneSize()) * 500 + 0.5) / 10
+            slow.clock = clock and string.format('%02d:%02d', GetClockHours(), GetClockMinutes()) or false
+            slow.date = clock and string.format('%02d/%02d/%04d', GetClockDayOfMonth(), GetClockMonth() + 1, GetClockYear()) or false
+            nextSlowUpdate = now + 1000
+        end
+        current.fuel = slow.fuel
+        current.inset = slow.inset
         if compass and GetGameTimer() >= nextLocation then
             local coords = GetEntityCoords(ped)
             local street = GetStreetNameAtCoord(coords.x, coords.y, coords.z)
@@ -59,14 +71,14 @@ local function publish()
         current.street = streetName
         current.zone = zoneName
         current.heading = compass and math.floor((360 - GetGameplayCamRot(2).z) % 360) or false
-        current.clock = clock and string.format('%02d:%02d', GetClockHours(), GetClockMinutes()) or false
-        current.date = clock and string.format('%02d/%02d/%04d', GetClockDayOfMonth(), GetClockMonth() + 1, GetClockYear()) or false
+        current.clock = slow.clock
+        current.date = slow.date
         current.gear = false
         if vehicle then
             local gear = GetVehicleCurrentGear(vehicle)
             current.gear = gear > 0 and tostring(gear) or GetEntitySpeedVector(vehicle, true).y < -0.1 and 'R' or 'N'
         end
-        current.navigation = navigation and json.encode(navigation) or false
+        current.navigation = navigationJson
     end
 
     for key, value in pairs(current) do
@@ -101,6 +113,7 @@ RegisterNUICallback('settings', function(data, cb)
     SetResourceKvpInt('clockOff', clock and 0 or 1)
     SetResourceKvp('speedUnit', useMph and 'mph' or 'kmh')
     previous = {}
+    nextSlowUpdate = 0
     publish()
     cb({ speedUnit = useMph and 'mph' or 'km/h' })
 end)
@@ -146,28 +159,38 @@ CreateThread(function()
 
     while true do
         publish()
-        Wait((not loaded or hidden) and 1000 or cache.vehicle and 100 or 250)
+        local movingVehicle = cache.vehicle and GetEntitySpeed(cache.vehicle) > 0.1
+        Wait((not loaded or hidden) and 1000 or movingVehicle and 100 or 250)
     end
 end)
 
 CreateThread(function()
+    local lastPosition, lastDestination
+    local nextRouteUpdate = 0
     while true do
-        navigation = false
-        if loaded and IsWaypointActive() then
+        if loaded and not hidden and IsWaypointActive() then
             local destination = GetBlipInfoIdCoord(GetFirstBlipInfoId(8))
             local position = GetEntityCoords(cache.ped)
-            local dx, dy, dz = destination.x - position.x, destination.y - position.y, destination.z - position.z
-            local direct = math.sqrt(dx * dx + dy * dy + dz * dz)
-            local distance = GetGpsBlipRouteLength()
-            local routed = type(distance) == 'number' and distance == distance and distance > 0 and distance < math.huge
-            navigation = {
-                instruction = 'Waypoint',
-                direction = 2,
-                distance = math.floor((routed and distance or direct) + 0.5),
-                distanceType = routed and 'destination' or 'direct',
-            }
+            if not lastPosition or #(position - lastPosition) > 0.5 or destination ~= lastDestination or GetGameTimer() >= nextRouteUpdate then
+                lastPosition, lastDestination = position, destination
+                nextRouteUpdate = GetGameTimer() + 2000
+                local dx, dy, dz = destination.x - position.x, destination.y - position.y, destination.z - position.z
+                local direct = math.sqrt(dx * dx + dy * dy + dz * dz)
+                local distance = GetGpsBlipRouteLength()
+                local routed = type(distance) == 'number' and distance == distance and distance > 0 and distance < math.huge
+                navigation = {
+                    instruction = 'Waypoint',
+                    direction = 2,
+                    distance = math.floor((routed and distance or direct) + 0.5),
+                    distanceType = routed and 'destination' or 'direct',
+                }
+                navigationJson = json.encode(navigation)
+            end
+        else
+            navigationJson = false
+            lastPosition, lastDestination = nil, nil
         end
-        Wait(loaded and IsWaypointActive() and (cache.vehicle and 100 or 250) or 1000)
+        Wait(loaded and not hidden and IsWaypointActive() and (cache.vehicle and 100 or 250) or 1000)
     end
 end)
 
