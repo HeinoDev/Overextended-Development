@@ -119,7 +119,10 @@ RegisterNUICallback('play', function(data, cb)
         return
     end
     cb({ success = true })
-    if characters[selectedSlot] then submit(characters[selectedSlot].charId) else createCharacter() end
+    local character = characters[selectedSlot]
+    CreateThread(function()
+        if character then submit(character.charId) else createCharacter() end
+    end)
 end)
 AddEventHandler('ox_multicharacter:select', function(values)
     characters = values or {}
@@ -136,9 +139,10 @@ AddEventHandler('ox_multicharacter:select', function(values)
     showCharacters()
     DoScreenFadeIn(200)
 end)
-RegisterNetEvent('ox:setActiveCharacter', function()
+RegisterNetEvent('ox:setActiveCharacter', function(character)
     if source == '' or not selecting then return end
-    local coords = spawn
+    local x, y, z = tonumber(character.x), tonumber(character.y), tonumber(character.z)
+    local coords = x and y and z and { x, y, z, tonumber(character.heading) or 0.0 } or spawn
     pendingSpawn = coords
     selecting = false
     hideCharacters()

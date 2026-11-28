@@ -1,58 +1,28 @@
----@type table sd-phone config root (configs/config.lua).
 local config = require 'configs.config'
----@type table Player bridge (bridge.server.player): citizenid/name/phone-number lookups.
 local player = require 'bridge.server.player'
----@type table Settings persistence (server.settings.store): citizenid -> phone-number + My Card lookups.
 local settings = require 'server.settings.store'
----@type table Contacts persistence (server.contacts.store): the viewer's saved names for a number.
 local contacts = require 'server.contacts.store'
----@type table Shared server helpers (server.util): per-citizenid cooldown + payload size guard.
 local util = require 'server.util'
 
----@type table Core module; the table returned at end of file.
 local core = {}
 
----@type table<number, boolean> Set of srcs whose phone is currently open (out in hand). Tracked
----in memory from the client's open/close hooks; positions are never cached - they're read live
----at query time.
 local openPhones = {}
 
----Tracks a player's phone-open state, self-reported by the owning client.
----@param src number player server id
----@param open boolean whether the phone is now open
 function core.setOpen(src, open)
     if open then openPhones[src] = true else openPhones[src] = nil end
 end
 
--- AirShare request handshake: delivery runs only after the recipient accepts; requests expire after 60s.
----@type table<string, table> Pending requests: [id] = { kind, fromSrc, target, payload, expires }.
 local requests  = {}
----@type table<string, fun(targetSrc: number, payload: table): boolean> Delivery handler per kind.
 local handlers  = {}
----@type integer Next request id ordinal.
 local nextReqId = 1
----@type integer Minimum gap between accepted requests from one character (ms). A share is a
----deliberate tap on a picked recipient, so seconds apart; this only bites a scripted flood.
 local REQUEST_COOLDOWN = 2000
----@type integer Pending requests one player may have open as sender, and as recipient. Answering
----is a single tap and unanswered entries expire after 60s, so five is far past normal use.
 local MAX_PENDING = 5
----@type integer Encoded ceiling on a held payload. A note with a full set of sketches is the
----biggest legitimate share and lands around 1 MB; anything past this is not a real share.
 local MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
 
----Registers the delivery handler for a share kind (e.g. 'contact', 'voice'). A handler may return
----a second value: a recipient-facing reason for the refusal, shown to them verbatim. Handlers
----that return a bare boolean still work and fall back to a generic message.
----@param kind string share kind
----@param fn fun(targetSrc: number, payload: table): boolean, string? true on success, else a reason
 function core.registerHandler(kind, fn) handlers[kind] = fn end
 
----Human noun for a share kind, used in the sender-facing accept/decline notifications. Falls
----back to 'contact' for the contact kind and anything unrecognised.
----@param kind string share kind
----@return string label
 local function kindLabel(kind)
+    if kind == 'wishlist' then return 'wishlist' end
     if kind == 'voice' then return 'voice memo' end
     if kind == 'note'  then return 'note' end
     if kind == 'pin'   then return 'map pin' end
@@ -66,16 +36,6 @@ local function kindLabel(kind)
     return 'contact'
 end
 
----How `subjectSrc` reads on `viewerSrc`'s phone, per config.Share.DisplayName. 'character' is
----the bare character name. The other modes follow the share picker: the viewer's own saved
----contact for that number first, then ('card' only) the name the subject set on their My Card,
----then the number itself, and the character name only for a phone with no number at all - a
----share must never reveal who is behind a number the sender chose to hide. A configs/share.lua
----from before the key existed reads as 'card'.
----@param viewerSrc number player whose screen shows the name
----@param subjectSrc number player being named
----@param viewerContacts? table[] the viewer's saved contacts, when the caller already has them
----@return string label
 local function nameFor(viewerSrc, subjectSrc, viewerContacts)
     local mode = config.Share.DisplayName or 'card'
     if mode == 'character' then return player.getName(subjectSrc) end
@@ -102,12 +62,6 @@ local function nameFor(viewerSrc, subjectSrc, viewerContacts)
     return player.getName(subjectSrc)
 end
 
----Drops every expired pending request, tallying what survives for the pair about to be checked
----in the same walk so the caps never cost a second pass over the table.
----@param fromSrc number sender server id to count open requests for
----@param target number recipient server id to count inbound requests for
----@return integer sent still-pending requests opened by `fromSrc`
----@return integer inbound still-pending requests addressed to `target`
 local function pruneExpired(fromSrc, target)
     local now = os.time()
     local sent, inbound = 0, 0
@@ -122,29 +76,15 @@ local function pruneExpired(fromSrc, target)
     return sent, inbound
 end
 
----Opens an AirShare request to a nearby, phone-open player. The kind must have a registered
----handler and the target must pass canShareTo; the payload is held server-side until answered.
----@param src number sender server id
----@param target any client-supplied recipient server id
----@param kind string share kind
----@param payload table kind-specific share data, handed to the handler on accept
----@param opts? { pocketed?: boolean, detail?: string } pocketed: the target's phone may be put away;
----detail: a short line the recipient's prompt shows alongside the kind (e.g. a handle)
----@return boolean ok
----@return table? refusal keyed refusal envelope when ok is false
 function core.request(src, target, kind, payload, opts)
     target = tonumber(target)
     if not target then return false, util.fail('share.invalidRecipient', 'Invalid recipient') end
-    -- Sharing to yourself needs no second player, so it is the one path with no proximity cost
-    -- at all; the picker never offers it either.
     if target == src then return false, util.fail('share.invalidRecipient', 'Invalid recipient') end
     if not handlers[kind] then return false, util.fail('share.unknownShareType', 'Unknown share type') end
     if not core.canShareTo(src, target, opts and opts.pocketed == true) then
         return false, util.fail('share.recipientNoLongerNearby', 'Recipient is no longer nearby')
     end
 
-    -- Gated only once the request would otherwise be accepted, so a recipient who walked away
-    -- never costs the sender their next attempt.
     if not util.cooldown(player.getIdentifier(src), 'airshare', REQUEST_COOLDOWN) then
         return false, util.fail('share.slowDownMoment', 'Slow down a moment')
     end
@@ -168,12 +108,6 @@ function core.request(src, target, kind, payload, opts)
     return true
 end
 
----Recipient's accept/decline; only the request's addressed target may answer. The request is
----consumed either way, on accept the per-kind handler delivers, and the sender is notified.
----@param src number responder server id
----@param id any client-supplied request id
----@param accept boolean whether the share was accepted
----@return table result { success, message? }
 function core.respond(src, id, accept)
     local req = requests[id]
     if not req or req.target ~= src then return { success = false } end
@@ -204,16 +138,11 @@ function core.respond(src, id, accept)
         return { success = true }
     end
 
-    -- Refused AFTER an accept (recipient's contacts full, duplicate, ...). Both sides otherwise
-    -- just watch the prompt disappear: the recipient's client fires the respond callback and
-    -- drops the card without reading the result, and the sender was only ever told on success.
-    -- The recipient gets the handler's specific reason; the sender only needs to know it missed.
     local recipientNotice = {
         app = 'phone', title = 'AirShare',
         bodyKey = 'share.couldNotSaveSharedItem', body = ('That %s could not be saved.'):format(what),
         bodyVars = { kind = what },
     }
-    -- Handler-provided reasons are custom content, not the generic kind template.
     if reason then
         recipientNotice.body, recipientNotice.bodyKey, recipientNotice.bodyVars = reason, nil, nil
     end
@@ -226,9 +155,6 @@ function core.respond(src, id, accept)
     return { success = false, message = reason }
 end
 
----Forgets a departing player: their open flag and every pending request they sent or were
----addressed to.
----@param src number player server id
 function core.clear(src)
     openPhones[src] = nil
     for id, req in pairs(requests) do
@@ -236,21 +162,12 @@ function core.clear(src)
     end
 end
 
----Live ped coords for a player, nil when they have no ped (disconnecting / not spawned).
----@param src number player server id
----@return vector3|nil coords
 local function coordsOf(src)
     local ped = GetPlayerPed(src)
     if not ped or ped == 0 then return nil end
     return GetEntityCoords(ped)
 end
 
----Players (other than `src`) with their phone open, within config.Share.Range, nearest first,
----capped at config.Share.MaxTargets. Each is named the way config.Share.DisplayName says, exactly
----as the share prompt names them, so the picker never shows the character behind a number the
----server chose to hide; the number rides along for the picker's own contact match. Read-only.
----@param src number player server id
----@return { id: number, name: string, number?: string }[] targets
 function core.nearby(src)
     local origin = coordsOf(src)
     if not origin then return {} end
@@ -285,12 +202,6 @@ function core.nearby(src)
     return out
 end
 
----Guard for opening a share request: true only if `target` is a phone-open player within
----config.Share.Range of `src`, measured from live server-side coords.
----@param src number sender server id
----@param target number recipient server id
----@param pocketed? boolean true lets a target whose phone is put away through
----@return boolean allowed
 function core.canShareTo(src, target, pocketed)
     if not openPhones[target] and not pocketed then return false end
     local o, c = coordsOf(src), coordsOf(target)

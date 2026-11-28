@@ -17,6 +17,7 @@ import { ActionSheet } from '@/ui/ActionSheet';
 import { AlertDialog } from '@/ui/AlertDialog';
 import { PromptDialog } from '@/ui/PromptDialog';
 import { MediaPickerSheet } from '@/shared/MediaPickerSheet';
+import { ShareSheet } from '@/shared/ShareSheet';
 import { uploadVoiceMessage } from '@/shared/chat/messagesApi';
 import { GifPickerSheet } from '@/shared/chat/GifPickerSheet';
 import { ContactPickerSheet } from '@/shared/ContactPickerSheet';
@@ -27,6 +28,7 @@ import type { CameraUse } from '@/apps/camera/Camera';
 import { LazyCamera } from '@/apps/camera/LazyCamera';
 import { AppIconSVG } from './AppIconSVG';
 import { useDeckActive } from './deckActive';
+import { useStatusBarLight } from './useStatusBarLight';
 import { resolveCustomUi } from './widgets/customUrl';
 import type { Contact } from '@/apps/phone/data';
 
@@ -145,8 +147,47 @@ export function CustomAppFrame({ appId, onClose }: { appId: string; onClose: () 
     const def = useCustomAppsStore(s => s.apps.find(a => a.id === appId));
     const { theme, darkTheme, lightTheme, accent, customPalettes, airplaneMode, hour24, brightness } = useTheme('theme', 'darkTheme', 'lightTheme', 'accent', 'customPalettes', 'airplaneMode', 'hour24', 'brightness');
     const active = useDeckActive();
+    const [statusLight, setStatusLight] = useState<boolean | null>(null);
+    useStatusBarLight(statusLight);
+    useEffect(() => {
+        function onStatusMessage(event: MessageEvent) {
+            if (event.source !== iframeRef.current?.contentWindow || event.data?.type !== 'wishlistStatusBar') return;
+            if (appId === 'heino_wishlist' && typeof event.data.light === 'boolean') setStatusLight(event.data.light);
+        }
+        window.addEventListener('message', onStatusMessage);
+        return () => window.removeEventListener('message', onStatusMessage);
+    }, [appId]);
 
     const iframeRef = useRef<HTMLIFrameElement>(null);
+    const [wishlistShare, setWishlistShare] = useState<number | null>(null);
+    const wishlistRequest = useRef(0);
+    useEffect(() => { if (!active) setWishlistShare(null); }, [active]);
+    useEffect(() => {
+        function openShare(event: MessageEvent) {
+            if (!active || appId !== 'heino_wishlist' || event.source !== iframeRef.current?.contentWindow) return;
+            if (event.data?.type === 'wishlistOpenShare' && Number.isSafeInteger(event.data.listId) && event.data.listId > 0) setWishlistShare(event.data.listId);
+        }
+        window.addEventListener('message', openShare);
+        return () => window.removeEventListener('message', openShare);
+    }, [active, appId]);
+    function sendWishlist(target: number, listId: number): Promise<boolean> {
+        return new Promise(resolve => {
+            const frame = iframeRef.current?.contentWindow;
+            if (!frame) { resolve(false); return; }
+            const requestId = ++wishlistRequest.current;
+            const timer = window.setTimeout(() => finish(false), 15000);
+            function finish(sent: boolean) {
+                window.clearTimeout(timer);
+                window.removeEventListener('message', receive);
+                resolve(sent);
+            }
+            function receive(event: MessageEvent) {
+                if (event.source === frame && event.data?.type === 'wishlistShareResult' && event.data.requestId === requestId) finish(event.data.sent === true);
+            }
+            window.addEventListener('message', receive);
+            frame.postMessage({ type: 'wishlistShareTarget', requestId, listId, target }, '*');
+        });
+    }
     const loadedRef = useRef(false);
     const [ready, setReady] = useState(false);
     const defRef = useRef(def);
@@ -713,6 +754,7 @@ export function CustomAppFrame({ appId, onClose }: { appId: string; onClose: () 
                 </div>
             )}
 
+            {wishlistShare !== null && active && <ShareSheet onClose={() => setWishlistShare(null)} onShare={target => sendWishlist(target.id, wishlistShare)} />}
             {popup && <PopupHost data={popup} onSettle={settlePopup} onInput={streamPopupInput} />}
 
             {ctxMenu && (

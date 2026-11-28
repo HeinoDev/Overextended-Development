@@ -45,6 +45,7 @@ export function AirShareCard({ request, onRespond }: {
     }, [h, phase]);
 
     const kindText = request.kind === 'voice' ? t('common.aVoiceMemo', 'a voice memo')
+        : request.kind === 'wishlist' ? 'en ønskeliste'
         : request.kind === 'note' ? t('common.aNote', 'a note')
         : request.kind === 'pin' ? t('common.aMapPin', 'a map pin')
         : request.kind === 'music-track' ? t('common.aSong', 'a song')
