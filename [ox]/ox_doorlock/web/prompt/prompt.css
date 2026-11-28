@@ -1,0 +1,59 @@
+@font-face {
+  font-family: Roboto;
+  src: url('https://cfx-nui-ox_lib/web/build/fonts/Roboto-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+#door-prompt {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  pointer-events: none;
+  user-select: none;
+  transform: translate(-50%, -100%);
+  font-family: Roboto, sans-serif;
+  color: #fff;
+}
+#door-prompt[hidden] { display: none; }
+#door-prompt .door-prompt-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(260px, 80vw);
+  padding: 9px 12px 9px 9px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 6px;
+  background: #25262bee;
+  box-shadow: 0 3px 12px #0003;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 170ms ease, transform 170ms ease;
+}
+#door-prompt[data-visible="true"] .door-prompt-card {
+  opacity: 1;
+  transform: translateY(0);
+}
+#door-prompt kbd {
+  display: grid;
+  place-items: center;
+  flex: 0 0 27px;
+  height: 27px;
+  border: 1px solid #ffffff24;
+  border-radius: 6px;
+  background: #373a40;
+  color: #fff;
+  font: 600 13px Roboto, sans-serif;
+  box-shadow: 0 1px 2px #0003;
+}
+#door-prompt svg { flex: 0 0 15px; }
+#door-prompt .door-prompt-label {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  #door-prompt .door-prompt-card { transition: none; transform: none; }
+}

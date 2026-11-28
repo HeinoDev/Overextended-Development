@@ -3,7 +3,7 @@ OxCharacterScenes = OxCharacterScenes or {}
 OxCharacterScenes["apartment"] = {
     label = "Lejlighed",
     hidden = vector3(-907.96, -432.55, 120.20),
-    weather = { hour = 23, minute = 30, type = "THUNDER" },
+    weather = { hour = 23, minute = 30, type = "CLEAR" },
     interpMs = 1700,
     slots = {
         {

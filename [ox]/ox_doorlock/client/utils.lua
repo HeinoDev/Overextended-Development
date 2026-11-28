@@ -20,7 +20,7 @@ local function getDoorFromEntity(data)
 end
 
 exports('getClosestDoorId', function() return ClosestDoor?.id end)
-exports('getDoorIdFromEntity', function(entityId) return getDoorFromEntity(entityId)?.id end) -- same as Entity(entityId).state.doorId
+exports('getDoorIdFromEntity', function(entityId) return getDoorFromEntity(entityId)?.id end)
 
 local function entityIsNotDoor(data)
 	local entity = type(data) == 'number' and data or data.entity
@@ -37,7 +37,6 @@ local function canPickLock(entity)
 	return door and door.lockpick and (Config.CanPickUnlockedDoors or door.state == 1)
 end
 
----@param entity number
 local function pickLock(entity)
 	local door = getDoorFromEntity(entity)
 
@@ -73,7 +72,7 @@ end
 exports('pickClosestDoor', function()
 	if not ClosestDoor then return end
 
-	pickLock(ClosestDoor.entity)
+	pickLock(ClosestDoor.entity or (ClosestDoor.doors and (ClosestDoor.doors[1].entity or ClosestDoor.doors[2].entity)))
 end)
 
 local tempData = {}
@@ -230,13 +229,21 @@ end)
 local function openUi(id)
 	if source == '' or isAddingDoorlock then return end
 
+	local adminDoors = lib.callback.await('ox_doorlock:getAdminDoors', false)
+	if not adminDoors then return end
+
+	for doorId, door in pairs(adminDoors) do
+		local clientDoor = doors and doors[doorId]
+		door.zone = clientDoor and clientDoor.zone or GetLabelText(GetNameOfZone(door.coords.x, door.coords.y, door.coords.z))
+	end
+
+	SendNuiMessage(json.encode({
+		action = 'updateDoorData',
+		data = adminDoors
+	}, { with_hole = false }))
+
 	if not NuiHasLoaded then
 		NuiHasLoaded = true
-
-		SendNuiMessage(json.encode({
-			action = 'updateDoorData',
-			data = doors
-		}, { with_hole = false }))
 		Wait(100)
 
 		SendNUIMessage({
@@ -297,8 +304,6 @@ CreateThread(function()
 				distance = 1
 			}
 		}
-
-		---@cast target table
 
 		if target.qt then
 			target.exp:Object({ options = options })

@@ -13,6 +13,18 @@ local utils = require 'server.utils'
 local TriggerEventHooks = require 'server.hooks'
 local doors = {}
 
+local function publicDoor(door)
+    if not door then return end
+    local data = table.clone(door)
+    data.passcode = door.passcode and true or nil
+    return data
+end
+
+local function isNearDoor(playerId, door)
+    local ped = GetPlayerPed(playerId)
+    return ped ~= 0 and #(GetEntityCoords(ped) - door.coords) <= (door.maxDistance or 2) + 0.5
+end
+
 local function encodeData(door)
     local double = door.doors
 
@@ -104,7 +116,7 @@ exports('editDoor', function(id, data)
         end
 
         MySQL.update('UPDATE ox_doorlock SET name = ?, data = ? WHERE id = ?', { door.name, encodeData(door), id })
-        TriggerClientEvent('ox_doorlock:editDoorlock', -1, id, door)
+        TriggerClientEvent('ox_doorlock:editDoorlock', -1, id, publicDoor(door))
     end
 end)
 
@@ -120,6 +132,7 @@ local function createDoor(id, door, name)
     local double = door.doors
     door.id = id
     door.name = name
+    door.maxDistance = door.maxDistance or 2
 
     if double then
         for i = 1, 2 do
@@ -142,7 +155,7 @@ local function createDoor(id, door, name)
         door.state = 1
     end
 
-    if type(door.items?[1]) == 'string' then
+    if type(door.items and door.items[1]) == 'string' then
         local items = {}
 
         for i = 1, #door.items do
@@ -183,7 +196,7 @@ exports('createDoor', function(data)
         { data.name, encodeData(data) })
     local door = createDoor(insertId, data, data.name)
 
-    TriggerClientEvent('ox_doorlock:setState', -1, door.id, door.state, false, door)
+    TriggerClientEvent('ox_doorlock:setState', -1, door.id, door.state, false, publicDoor(door))
 
     return door.id
 end)
@@ -217,10 +230,6 @@ function RemoveItem(playerId, item, slot)
     if player then ox_inventory:RemoveItem(playerId, item, 1, nil, slot) end
 end
 
----@param player table
----@param items string[] | { name: string, remove?: boolean, metadata?: string }[]
----@param removeItem? boolean
----@return string?
 function DoesPlayerHaveItem(player, items, removeItem)
     local playerId = player.source or player.PlayerData.source
 
@@ -240,25 +249,24 @@ function DoesPlayerHaveItem(player, items, removeItem)
 end
 
 local function isAuthorised(playerId, door, lockpick)
+    if lockpick then
+        local player = GetPlayer(playerId)
+        return door.lockpick and (Config.CanPickUnlockedDoors or door.state == 1)
+            and player and DoesPlayerHaveItem(player, Config.LockpickItems)
+    end
+
     if Config.PlayerAceAuthorised and IsPlayerAceAllowed(playerId, 'command.doorlock') then
         return true
     end
 
-    -- e.g. add_ace group.police "doorlock.mrpd locker rooms" allow
-    -- add_principal fivem:123456 group.police
-    -- or add_ace identifier.fivem:123456 "doorlock.mrpd locker rooms" allow
     if IsPlayerAceAllowed(playerId, ('doorlock.%s'):format(door.name)) then
         return true
     end
 
     local player = GetPlayer(playerId)
-    local authorised = door.passcode or false --[[@as boolean | string | nil]]
+    local authorised = door.passcode or false
 
     if player then
-        if lockpick then
-            return DoesPlayerHaveItem(player, Config.LockpickItems)
-        end
-
         if door.characters and table.contains(door.characters, GetCharacterId(player)) then
             authorised = true
             goto continue
@@ -274,7 +282,7 @@ local function isAuthorised(playerId, door, lockpick)
     end
 
     if authorised ~= nil and door.passcode then
-        authorised = door.passcode == lib.callback.await('ox_doorlock:inputPassCode', playerId)
+        authorised = door.passcode == lib.callback.await('ox_doorlock:inputPassCode', playerId, door.id)
     end
 
     ::continue::
@@ -310,21 +318,18 @@ MySQL.ready(function()
     TriggerEvent('ox_doorlock:loaded')
 end)
 
----@param id number
----@param state 0 | 1 | boolean
----@param lockpick? boolean
----@return boolean
-local function setDoorState(id, state, lockpick)
+local function setDoorState(id, state, lockpick, playerId)
     local door = doors[id]
 
     state = (state == 1 or state == 0) and state or (state and 1 or 0)
 
     if door then
-        local authorised = not source or source == '' or isAuthorised(source, door, lockpick)
+        local authorised = not playerId or isAuthorised(playerId, door, lockpick)
+        if playerId and (doors[id] ~= door or not isNearDoor(playerId, door)) then return false end
 
         if authorised then
             door.state = state
-            TriggerClientEvent('ox_doorlock:setState', -1, id, state, source)
+            TriggerClientEvent('ox_doorlock:setState', -1, id, state, playerId)
 
             if door.autolock and state == 0 then
                 SetTimeout(door.autolock * 1000, function()
@@ -337,28 +342,55 @@ local function setDoorState(id, state, lockpick)
                 end)
             end
 
-            TriggerEvent('ox_doorlock:stateChanged', source, door.id, state == 1,
+            TriggerEvent('ox_doorlock:stateChanged', playerId, door.id, state == 1,
                 type(authorised) == 'string' and authorised)
 
             return true
         end
 
-        if source then
-            lib.notify(source,
-                { type = 'error', icon = 'lock', description = state == 0 and 'cannot_unlock' or 'cannot_lock' })
+        if playerId then
+            lib.notify(playerId,
+                { type = 'error', icon = 'lock', description = locale(state == 0 and 'cannot_unlock' or 'cannot_lock') })
         end
     end
 
     return false
 end
 
-RegisterNetEvent('ox_doorlock:setState', setDoorState)
+local requests = {}
+
+RegisterNetEvent('ox_doorlock:setState', function(id, state, lockpick)
+    local playerId = source
+    if type(id) ~= 'number' or id % 1 ~= 0 then return end
+    if state ~= 0 and state ~= 1 and type(state) ~= 'boolean' then return end
+    if lockpick ~= nil and type(lockpick) ~= 'boolean' then return end
+    local door = doors[id]
+    if not door or not isNearDoor(playerId, door) then return end
+    local previous = requests[playerId]
+    local now = GetGameTimer()
+    if previous and (previous.busy or now - previous.time < (door.passcode and 2000 or 500)) then return end
+    local request = { busy = true, time = now }
+    requests[playerId] = request
+    local ok, err = pcall(setDoorState, id, state, lockpick, playerId)
+    request.busy = false
+    if not ok then lib.print.error(err) end
+end)
+
+AddEventHandler('playerDropped', function() requests[source] = nil end)
 exports('setDoorState', setDoorState)
 
 lib.callback.register('ox_doorlock:getDoors', function()
     while not isLoaded do Wait(100) end
 
-    return doors, sounds
+    local data = {}
+    for id, door in pairs(doors) do data[id] = publicDoor(door) end
+    return data, sounds
+end)
+
+lib.callback.register('ox_doorlock:getAdminDoors', function(playerId)
+    if not IsPlayerAceAllowed(playerId, 'command.doorlock') then return end
+    while not isLoaded do Wait(100) end
+    return doors
 end)
 
 RegisterNetEvent('ox_doorlock:editDoorlock', function(id, data)
@@ -383,13 +415,13 @@ RegisterNetEvent('ox_doorlock:editDoorlock', function(id, data)
             end
 
             doors[id] = data
-            TriggerClientEvent('ox_doorlock:editDoorlock', -1, id, data)
+            TriggerClientEvent('ox_doorlock:editDoorlock', -1, id, publicDoor(data))
         else
             local insertId = MySQL.insert.await('INSERT INTO ox_doorlock (name, data) VALUES (?, ?)',
                 { data.name, encodeData(data) })
             local door = createDoor(insertId, data, data.name)
 
-            TriggerClientEvent('ox_doorlock:setState', -1, door.id, door.state, false, door)
+            TriggerClientEvent('ox_doorlock:setState', -1, door.id, door.state, false, publicDoor(door))
         end
     end
 end)

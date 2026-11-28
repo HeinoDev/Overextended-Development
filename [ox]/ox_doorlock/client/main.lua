@@ -92,7 +92,7 @@ lib.callback('ox_doorlock:getDoors', false, function(data)
                         local centroid = vec2(0, 0)
 
                         for i = 1, 8 do
-                            centroid += points[i]
+                            centroid = centroid + points[i]
                         end
 
                         centroid = centroid / 8
@@ -202,9 +202,8 @@ RegisterNetEvent('ox_doorlock:editDoorlock', function(id, data)
     if data then
         data.zone = door.zone or GetLabelText(GetNameOfZone(door.coords.x, door.coords.y, door.coords.z))
 
-        -- hacky method to resolve a bug with "closest door" by forcing a distance recalculation
         if door.distance < 20 then door.distance = 80 end
-    elseif ClosestDoor?.id == id then
+    elseif ClosestDoor and ClosestDoor.id == id then
         ClosestDoor = nil
     end
 
@@ -260,21 +259,24 @@ end)
 
 ClosestDoor = nil
 
-lib.callback.register('ox_doorlock:inputPassCode', function()
-    return ClosestDoor?.passcode and lib.inputDialog(locale('door_lock'), {
+lib.callback.register('ox_doorlock:inputPassCode', function(id)
+    local door = doors and doors[id]
+    if not door or not door.passcode or not ClosestDoor or ClosestDoor.id ~= id then return end
+    local input = lib.inputDialog(locale('door_lock'), {
         {
             type = 'input',
             label = locale('passcode'),
             password = true,
             icon = 'lock'
         },
-    })?[1]
+    })
+    return input and input[1]
 end)
 
 local lastTriggered = 0
 
 local function useClosestDoor()
-    if not ClosestDoor then return false end
+    if not ClosestDoor or PickingLock or #(GetEntityCoords(cache.ped) - ClosestDoor.coords) >= ClosestDoor.maxDistance then return false end
 
     local gameTimer = GetGameTimer()
 
@@ -284,81 +286,95 @@ local function useClosestDoor()
     end
 end
 
-CreateThread(function()
-    local lockDoor = locale('lock_door')
-    local unlockDoor = locale('unlock_door')
-    local showUI
-    local drawSprite = Config.DrawSprite
+local function doorScore(distance, dx, dy, forwardX, forwardY, maxDistance)
+    if distance >= maxDistance then return end
+    local length = math.sqrt(dx * dx + dy * dy)
+    local facing = length < 0.3 and 1 or (dx * forwardX + dy * forwardY) / length
+    if facing < 0.5 then return end
+    return facing - distance * 0.15
+end
 
-    if drawSprite then
-        local sprite1 = drawSprite[0]?[1]
-        local sprite2 = drawSprite[1]?[1]
+local promptVisible, promptX, promptY, promptState, promptSent = false
 
-        if sprite1 then
-            RequestStreamedTextureDict(sprite1, true)
-        end
-
-        if sprite2 then
-            RequestStreamedTextureDict(sprite2, true)
-        end
+local function drawDoorPrompt(door, now)
+    local visible, x, y
+    if door then
+        visible, x, y = GetScreenCoordFromWorldCoord(door.coords.x, door.coords.y, door.coords.z + 0.15)
     end
 
-    local SetDrawOrigin = SetDrawOrigin
-    local ClearDrawOrigin = ClearDrawOrigin
-    local DrawSprite = drawSprite and DrawSprite
+    if visible then
+        if not promptVisible or math.abs(x - promptX) > 0.002 or math.abs(y - promptY) > 0.002
+            or door.state ~= promptState or now - promptSent >= 300 then
+            SendNUIMessage({
+                action = 'doorPrompt',
+                data = {
+                    x = x,
+                    y = y,
+                    label = locale(door.state == 0 and 'lock_door' or 'unlock_door'):gsub('^%[E%]%s*', ''),
+                    locked = door.state == 1,
+                }
+            })
+            promptX, promptY, promptState, promptSent = x, y, door.state, now
+        end
+        promptVisible = true
+    elseif promptVisible then
+        SendNUIMessage({ action = 'doorPrompt', data = false })
+        promptVisible = false
+    end
+end
 
+CreateThread(function()
+    local nextScan = 0
+    local nextPrompt = 0
+    local selected
     while true do
-        local num = #nearbyDoors
+        local now = GetGameTimer()
 
-        if num > 0 then
-            local ratio = drawSprite and GetAspectRatio(true)
+        if now >= nextScan then
+            nextScan = now + 50
+            local num = #nearbyDoors
+            local coords = GetEntityCoords(cache.ped)
+            local heading = math.rad(GetGameplayCamRot(2).z)
+            local forwardX, forwardY = -math.sin(heading), math.cos(heading)
+            local bestScore
+            selected = nil
 
             for i = 1, num do
                 local door = nearbyDoors[i]
+                door.distance = #(coords - door.coords)
+                local score = doorScore(door.distance, door.coords.x - coords.x, door.coords.y - coords.y,
+                    forwardX, forwardY, door.maxDistance)
+                local entity = door.entity or (door.doors and (door.doors[1].entity or door.doors[2].entity))
 
-                if door.distance < door.maxDistance then
-                    if door.distance < (ClosestDoor?.distance or 10) then
-                        ClosestDoor = door
-                    end
-
-                    if drawSprite and not door.hideUi then
-                        local sprite = drawSprite[door.state]
-
-                        if sprite then
-                            SetDrawOrigin(door.coords.x, door.coords.y, door.coords.z)
-                            DrawSprite(sprite[1], sprite[2], sprite[3], sprite[4], sprite[5], sprite[6] * ratio,
-                                sprite[7], sprite[8], sprite[9], sprite[10], sprite[11])
-                            ClearDrawOrigin()
-                        end
+                if score and entity and HasEntityClearLosToEntity(cache.ped, entity, 17) then
+                    if ClosestDoor and ClosestDoor.id == door.id then score = score + 0.05 end
+                    if not bestScore or score > bestScore then
+                        selected, bestScore = door, score
                     end
                 end
             end
-        else
-            ClosestDoor = nil
+
+            ClosestDoor = selected
         end
 
-        if ClosestDoor and ClosestDoor.distance < ClosestDoor.maxDistance then
+        local prompt = selected and Config.DrawTextUI and not selected.hideUi and not PickingLock
+            and not IsNuiFocused() and selected
+        if now >= nextPrompt then
+            nextPrompt = now + 50
+            drawDoorPrompt(prompt, now)
+        end
+
+        if selected then
             DisableControlAction(0, 86, true)
-
-            if Config.DrawTextUI and not ClosestDoor.hideUi and ClosestDoor.state ~= showUI then
-                lib.showTextUI(ClosestDoor.state == 0 and lockDoor or unlockDoor)
-                showUI = ClosestDoor.state
-            end
-
-            local interact = IsDisabledControlJustReleased(0, 38)
+            local interact = IsControlJustReleased(0, 38)
             local horn = IsDisabledControlJustReleased(0, 86)
 
-            if not PickingLock and (interact or horn) then
-                useClosestDoor()
-            end
-        elseif showUI then
-            lib.hideTextUI()
-            showUI = nil
+            if not PickingLock and not IsNuiFocused() and (interact or horn) then useClosestDoor() end
         end
 
-        Wait(num > 0 and 0 or 500)
+        Wait(selected and 0 or 100)
     end
 end)
-
 exports('useClosestDoor', useClosestDoor)
 exports('getClosestDoor', function() return ClosestDoor end)
+
