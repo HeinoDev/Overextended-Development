@@ -5,6 +5,7 @@ local creating = false
 local sceneOrder = { 'apartment', 'biker_club', 'hills', 'rooftop' }
 local spawnIndex = GetResourceKvpInt('spawnIndex') % #sceneOrder + 1
 local spawn
+local pendingSpawn
 local selectedSlot = 1
 local showCharacters
 local function buildScene()
@@ -126,6 +127,7 @@ AddEventHandler('ox_multicharacter:select', function(values)
     busy = false
     creating = false
     selectedSlot = 1
+    pendingSpawn = nil
     spawnIndex = GetResourceKvpInt('spawnIndex') % #sceneOrder + 1
     local first = OxCharacterScenes[sceneOrder[spawnIndex]]
     local coords = first.slots and first.slots[1].ped or vector4(-75.0, -818.5, 326.2, 180.0)
@@ -137,11 +139,20 @@ end)
 RegisterNetEvent('ox:setActiveCharacter', function()
     if source == '' or not selecting then return end
     local coords = spawn
+    pendingSpawn = coords
     selecting = false
     hideCharacters()
     MulticharacterScene:Destroy()
     loadSpawn(coords)
     DoScreenFadeIn(300)
+end)
+AddEventHandler('ox:playerLoaded', function()
+    if not pendingSpawn then return end
+    local coords = pendingSpawn
+    pendingSpawn = nil
+    loadSpawn(coords)
+    FreezeEntityPosition(PlayerPedId(), false)
+    ExecuteCommand('wakeup')
 end)
 AddEventHandler('onClientResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
