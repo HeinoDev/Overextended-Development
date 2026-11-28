@@ -1,0 +1,42 @@
+Config = {
+    lifetime = 1800,
+    failCooldown = 120,
+    police = { police = true, sheriff = true },
+    garage = {
+        contact = vec4(1744.99, 3322.25, 41.18, 277.35),
+        ped = 's_m_y_dealer_01', tool = 'lockpick', cooldown = 1200,
+        payout = { min = 50000, max = 70000 }, minSpeed = 80,
+        models = { 'comet2', 'jester', 'zr350', 'sultanrs', 'elegy2' },
+        locations = {
+            vec4(985.29, -137.67, 73.09, 57.28), vec4(-677.47, 903.10, 230.57, 291.09),
+            vec4(-690.15, 511.23, 110.36, 201.30), vec4(946.44, -1698.13, 30.08, 262.41),
+            vec4(171.59, 472.60, 141.90, 9.14), vec4(-439.82, -2176.63, 10.32, 340.80),
+            vec4(-1358.27, -756.48, 22.30, 307.16), vec4(258.76, 2589.69, 44.95, 8.77),
+            vec4(1968.04, 3821.52, 32.40, 299.73),
+        },
+    },
+    chop = {
+        contact = vec4(2052.06, 3196.81, 45.19, 187.66),
+        ped = 'mp_m_waremech_01', cooldown = 60, radius = 20,
+        reward = { min = 20, max = 35 },
+        models = { 'sultan', 'futo', 'blista', 'premier', 'asea', 'ingot', 'primo', 'buffalo', 'sentinel', 'felon' },
+        locations = {
+            vec4(-144.92, 6330.74, 31.64, 47.37), vec4(1772.71, 3702.67, 34.25, 209.86),
+            vec4(2201.32, 4832.84, 44.87, 352.22), vec4(2238.93, 5142.62, 55.59, 226.24),
+            vec4(2585.97, 2580.14, 34.25, 197.65), vec4(1314.81, -1635.46, 52.13, 306.07),
+            vec4(1053.52, -2240.95, 30.48, 352.39), vec4(459.26, -1929.55, 24.87, 295.18),
+            vec4(-1281.00, -1221.92, 4.58, 20.70), vec4(-1610.87, -401.55, 41.98, 142.29),
+            vec4(-1037.47, 467.33, 77.61, 315.07), vec4(-555.37, 665.07, 145.08, 336.91),
+        },
+    },
+    parts = {
+        { label = 'Venstre forhjul', bone = 'wheel_lf', wheel = 0 },
+        { label = 'Højre forhjul', bone = 'wheel_rf', wheel = 1 },
+        { label = 'Venstre baghjul', bone = 'wheel_lr', wheel = 2 },
+        { label = 'Højre baghjul', bone = 'wheel_rr', wheel = 3 },
+        { label = 'Motorhjelm', bone = 'bonnet', door = 4 },
+        { label = 'Venstre dør', bone = 'door_dside_f', door = 0 },
+        { label = 'Højre dør', bone = 'door_pside_f', door = 1 },
+        { label = 'Bagklap', bone = 'boot', door = 5 },
+    },
+}

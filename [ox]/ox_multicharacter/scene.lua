@@ -33,7 +33,7 @@ function MulticharacterScene:Focus(slot)
     self.active = slot
 end
 
-function MulticharacterScene:Build(key, count)
+function MulticharacterScene:Build(key, count, characters)
     self:Destroy()
     local def = OxCharacterScenes[key]
     if (def.requires and GetResourceState(def.requires) ~= 'started') or (def.slots and #def.slots < count) then
@@ -65,9 +65,13 @@ function MulticharacterScene:Build(key, count)
         if camera.pointAt then PointCamAtCoord(cam, camera.pointAt.x, camera.pointAt.y, camera.pointAt.z) end
         ShakeCam(cam, 'HAND_SHAKE', 0.08)
         self.cams[slot] = cam
-        local ped = ClonePed(PlayerPedId(), pos.w, false, false)
+        local character = characters[slot]
+        local model = lib.requestModel(character and character.gender == 'female' and 'mp_f_freemode_01' or 'mp_m_freemode_01')
+        local ped = CreatePed(4, model, pos.x, pos.y, pos.z, pos.w, false, false)
+        SetModelAsNoLongerNeeded(model)
         if DoesEntityExist(ped) then
             self.peds[slot] = ped
+            SetPedDefaultComponentVariation(ped)
             SetEntityCoordsNoOffset(ped, pos.x, pos.y, pos.z, false, false, false)
             SetEntityHeading(ped, pos.w)
             SetEntityVisible(ped, true, false)

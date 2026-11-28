@@ -1,5 +1,3 @@
- 
-
 local function detect()
     if GetResourceState('ND_Core') == 'started' then
         return { name = 'nd', qb = false }
@@ -43,16 +41,6 @@ if info.aicore and IsDuplicityVersion() then
 ^3Create the phone items and sim_card in the AI Core admin panel (Items): stack size 1, Can be used on.^0
 ^3AI Core routes its police alerts to the phone MDT. To keep ai-policealert's cards, set the panel's^0
 ^3dispatch choice to ai-policealert.^0
-    ]])
-end
-
-if info.name == 'ox' then
-    print([[
-^3[SD-PHONE] Running on ox_core.^0
-^3Set the group types the phone should treat as jobs and gangs in configs/framework.lua.^0
-^3Identity, money, jobs, gangs, society balances and offline character name lookups are supported.^0
-^3Jail features remain unavailable on ox_core.^0
-^3Please report anything wrong at github.com/Samuels-Development/sd-phone/issues^0
     ]])
 end
 

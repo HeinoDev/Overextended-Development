@@ -19,7 +19,7 @@ lib.callback.register('ox_multicharacter:select', function(source, data)
         local leap = year % 4 == 0 and (year % 100 ~= 0 or year % 400 == 0)
         local days = { 31, leap and 29 or 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
         if day > days[month] or data.date > os.date('%Y-%m-%d') then return false end
-        data = { firstName = data.firstName, lastName = data.lastName, gender = data.gender, date = data.date }
+        data = { firstName = data.firstName, lastName = data.lastName, gender = data.gender, date = os.time({ year = year, month = month, day = day, hour = 12 }) * 1000 }
     elseif type(data) ~= 'number' or data < 1 or data % 1 ~= 0 then
         return false
     end

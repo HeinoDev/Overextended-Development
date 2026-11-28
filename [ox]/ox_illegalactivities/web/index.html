@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="da">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Afmontering</title><link rel="stylesheet" href="style.css"></head>
+<body>
+  <main id="game" hidden aria-label="Afmonter hjul">
+    <header><div><span class="eyebrow">CHOPSHOP / VÆRKSTED</span><h1 id="title">Afmonter hjul</h1></div><button id="cancel" aria-label="Annuller">Esc</button></header>
+    <div class="workspace">
+      <div class="wheel" id="wheel" role="group" aria-label="Hjulbolte">
+        <svg viewBox="0 0 300 300" aria-hidden="true"><circle class="tire" cx="150" cy="150" r="137"/><circle class="rim" cx="150" cy="150" r="110"/><g class="spokes"><path d="M150 150L150 44M150 150L251 117M150 150L212 236M150 150L88 236M150 150L49 117"/></g><circle class="hub" cx="150" cy="150" r="57"/><circle class="center" cx="150" cy="150" r="20"/></svg>
+        <div id="bolts"></div>
+      </div>
+      <section class="instructions"><span class="eyebrow" id="count">TRIN 1 / 5</span><h2>Arbejd i stjernemønster</h2><p id="message" aria-live="polite">Vælg den markerede bolt.</p><div id="lives" aria-label="Forsøg tilbage">● ● ●</div>
+        <div class="torque-label"><span>MOMENT</span><span id="pressure">0%</span></div>
+        <div class="gauge"><div id="safe"></div><div id="needle"></div></div>
+        <button id="hold" disabled>Hold mellemrum / mus</button><p class="hint">Slip i det blå felt. For meget kraft beskadiger bolten.</p>
+      </section>
+    </div>
+    <footer><span id="status">0 / 5 bolte fjernet</span><span id="timer">90 s</span></footer>
+  </main>
+  <script type="module" src="game.js"></script>
+</body></html>
