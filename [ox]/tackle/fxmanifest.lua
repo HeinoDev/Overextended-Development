@@ -1,0 +1,10 @@
+fx_version 'cerulean'
+game 'gta5'
+author 'SomeRandomNomNom'
+description 'NomNomTackle with solo and NPC testing'
+version '1.1.0'
+
+dependency 'ox_lib'
+shared_script '@ox_lib/init.lua'
+client_script 'client.lua'
+server_script 'server.lua'

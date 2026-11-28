@@ -1,4 +1,5 @@
 local core = require 'server.share.core'
+local callable = require 'shared.callable'
 
 RegisterNetEvent('sd-phone:server:phone:setOpen', function(open)
     core.setOpen(source, open and true or false)
@@ -21,7 +22,7 @@ exports('getNearbyShareTargets', core.nearby)
 exports('requestAirShare', core.request)
 exports('registerAirShareHandler', function(kind, handler)
     local resource = GetInvokingResource()
-    if type(kind) ~= 'string' or type(handler) ~= 'function' then return false end
+    if type(kind) ~= 'string' or not callable.is(handler) then return false end
     core.registerHandler(kind, function(src, payload)
         if GetResourceState(resource) ~= 'started' then return false end
         return handler(src, payload)
