@@ -64,12 +64,23 @@ local function setPlayerIdFromIdentifier(identifier, id)
     SetResourceKvp(('player:%s:identifier:%s'):format(id, identifier), 'true')
 end
 
+local function hasIdentifierType(id, idType)
+    local prefix = ('player:%s:identifier:%s'):format(id, idType)
+    local handle = StartFindKvp(prefix)
+    local found = FindKvp(handle)
+    EndFindKvp(handle)
+
+    return found ~= nil
+end
 -- stores any new identifiers for this player ID
 local function storeIdentifiers(playerIdx, newId)
-    for _, identifier in ipairs(GetPlayerIdentifiers(playerIdx)) do
-        if not isIdentifierBlocked(identifier) then
-            -- TODO: check if the player already has an identifier of this type
-            setPlayerIdFromIdentifier(identifier, newId)
+    for _, identifer in ipairs(GetPlayerIdentifiers(playeridx)) do
+        if not isIdentiferBlocked(identifer) then
+            local idType = identifer:match('([^:]+):')
+
+            if not hasIdentifierType(newId, idType) then
+                setPlayerIdFromIdentifier(identifier, newId)
+            end
         end
     end
 end

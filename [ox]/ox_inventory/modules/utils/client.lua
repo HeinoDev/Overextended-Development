@@ -34,8 +34,6 @@ function Utils.Raycast(flag, destination, size)
         Wait(0)
         local result, _, coords, _, entityHit = GetShapeTestResult(rayHandle)
         if result ~= 1 then
-            -- DrawLine(playerCoords.x, playerCoords.y, playerCoords.z + 0.5, destination.x, destination.y, destination.z, 0, 0, 255, 255)
-            -- DrawLine(playerCoords.x, playerCoords.y, playerCoords.z + 0.5, coords.x, coords.y, coords.z, 255, 0, 0, 255)
             local entityType
             if entityHit then entityType = GetEntityType(entityHit) end
             if entityHit and entityType ~= 0 then
@@ -69,7 +67,6 @@ function Utils.GetClosestPlayer()
     return targetId, targetPed
 end
 
--- Replace ox_inventory notify with ox_lib (backwards compatibility)
 function Utils.Notify(data)
     data.description = data.text
     data.text = nil
@@ -99,10 +96,8 @@ end
 
 RegisterNetEvent('ox_inventory:itemNotify', Utils.ItemNotify)
 
----@deprecated
 function Utils.DeleteObject(obj)
-    SetEntityAsMissionEntity(obj, false, true)
-    DeleteObject(obj)
+    Utils.DeleteEntity(obj)
 end
 
 function Utils.DeleteEntity(entity)
@@ -136,8 +131,12 @@ function Utils.WeaponWheel(state, override)
     SetWeaponsNoAutoreload(not state)
 
     if client.suppresspickups then
-        -- CLEAR_PICKUP_REWARD_TYPE_SUPPRESSION | SUPPRESS_PICKUP_REWARD_TYPE
-        return state and N_0x762db2d380b48d04(rewardTypes) or N_0xf92099527db8e2a7(rewardTypes, true)
+        if state then
+            ClearPickupRewardTypeSuppression(rewardTypes)
+        else
+            SuppressPickupRewardType(rewardTypes, true)
+        end
+        return
     end
 end
 
