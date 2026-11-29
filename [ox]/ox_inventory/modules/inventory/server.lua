@@ -2784,7 +2784,7 @@ end
 --- nil: always shared
 ---
 --- groups: { ['police'] = 0 }
---- ```
+local stashFields = { 'label', 'slots', 'maxWeight', 'groups', 'coords', 'instance'}
 local function registerStash(name, label, slots, maxWeight, owner, groups, coords, instance)
 	name, slots, maxWeight, coords = checkStashProperties({
 		name = name,
@@ -2796,18 +2796,23 @@ local function registerStash(name, label, slots, maxWeight, owner, groups, coord
 	local curStash = RegisteredStashes[name]
 
 	if curStash then
-		---@todo creating proper stash classes with inheritence would simplify updating data
-		---i.e. all stashes with the same type share groups, maxweight, slots, dbid, etc.
-		---only label, owner, weight, coords, and items really need to vary
+		local new = {
+			label = label,
+			slots = slots,
+			maxWeight = maxWeight,
+			groups = groups,
+			coords = coords,
+			instance = instance
+		}
+
 		for _, stash in pairs(Inventories) do
 			if stash.type == 'stash' and stash.dbId == name then
-				stash.label = label or stash.label
+				for i = 1, #stashFields do
+					local field = stashFields[i]
+					stash[field] = new[field] or stash[field]
+				end
+
 				stash.owner = (owner and owner ~= true) and stash.owner or owner
-				stash.slots = slots or stash.slots
-				stash.maxWeight = maxWeight or stash.maxWeight
-				stash.groups = groups or stash.groups
-				stash.coords = coords or stash.coords
-				stash.instance = instance or stash.instance
 			end
 		end
 	end

@@ -1,5 +1,9 @@
 -- in-memory spawnpoint array for this script execution instance
 local spawnPoints = {}
+local spawnConfig = {
+    health = 200,
+    removeWeapons = false
+}
 
 -- auto-spawn enabled flag
 local autoSpawnEnabled = false
@@ -259,7 +263,7 @@ function spawnPlayer(spawnIdx, cb)
 
             -- release the player model
             SetModelAsNoLongerNeeded(spawn.model)
-            
+
             -- RDR3 player model bits
             if N_0x283978a15512b2fe then
 				N_0x283978a15512b2fe(PlayerPedId(), true)
@@ -279,8 +283,17 @@ function spawnPlayer(spawnIdx, cb)
 
         -- gamelogic-style cleanup stuff
         ClearPedTasksImmediately(ped)
-        --SetEntityHealth(ped, 300) -- TODO: allow configuration of this?
-        RemoveAllPedWeapons(ped) -- TODO: make configurable (V behavior?)
+
+        local hp = spawn.health or spawnConfig.health
+        if hp then
+            SetEntityHealth(ped, hp)
+        end
+
+        local strip = spawn.removeWeapons
+        if strip == nil then strip = spawnConfig.removeWeapons end
+            if strip then
+                RemoveAllPedWeapons(ped)
+            end
         ClearPlayerWantedLevel(PlayerId())
 
         -- why is this even a flag?

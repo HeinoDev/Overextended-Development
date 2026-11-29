@@ -726,20 +726,28 @@ local currentInstance
 local playerCoords
 local Shops = require 'modules.shops.client'
 
----@todo remove or replace when the bridge module gets restructured
+local playerDataHandlers = {
+    groups = function ()
+        Inventory.Stashes()
+        Inventory.Evidence()
+        Shops.refreshShops()
+    end,
+
+    dead = function (val)
+        if not val then return end
+
+        currentWeapon = Weapon.Disarm(currentWeapon)
+        client.closeInventory()
+    end,
+
+    ped = function () end
+}
 function OnPlayerData(key, val)
-	if key ~= 'groups' and key ~= 'ped' and key ~= 'dead' then return end
+    local handler = playerDataHandlers[key]
+    if not handler then return end
 
-	if key == 'groups' then
-		Inventory.Stashes()
-		Inventory.Evidence()
-		Shops.refreshShops()
-	elseif key == 'dead' and val then
-		currentWeapon = Weapon.Disarm(currentWeapon)
-		client.closeInventory()
-	end
-
-	Utils.WeaponWheel()
+    handler(val)
+    Utils.WeaponWheel()
 end
 
 -- People consistently ignore errors when one of the "modules" failed to load
