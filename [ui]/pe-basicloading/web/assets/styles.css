@@ -5,7 +5,6 @@ body { margin: 0; background: #13171b; color: #fff; font-family: Arial, sans-ser
 body::after { content: ''; position: fixed; inset: 0; background: linear-gradient(0deg, #11171cf2, #11171c08 90%); pointer-events: none; }
 main, footer { position: absolute; z-index: 1; left: 6%; right: 6%; }
 main { bottom: 22%; }
-.welcome { color: #ffffff; font-size: 15px; }
 h1 { margin: 12px 0 20px; font-size: clamp(40px, 6vw, 76px); font-weight: 600; letter-spacing: -2px; }
 p { color: #ffffff; font-size: 16px; }
 footer { bottom: 7%; display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; }
@@ -23,7 +22,6 @@ button:hover, button:focus-visible { background: #ffffff25; }
 .background.active { opacity: .35; transform: scale(1); }
 main { bottom: 16%; }
 h1 { font-size: 36px; letter-spacing: -1px; margin: 8px 0; }
-.welcome { font-size: 10px; letter-spacing: 2px; color: #ffffff80; }
 p { font-size: 12px; color: #ffffff80; }
 .loading { width: 260px; font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .background { transition: none; transform: none; } }

@@ -130,7 +130,7 @@ function Utils.WeaponWheel(state, override)
     SetWeaponsNoAutoswap(not state)
     SetWeaponsNoAutoreload(not state)
 
-    if client.suppresspickups then
+    if client.suppresspickups and SuppressPickupRewardType and ClearPickupRewardTypeSuppression then
         if state then
             ClearPickupRewardTypeSuppression(rewardTypes)
         else
