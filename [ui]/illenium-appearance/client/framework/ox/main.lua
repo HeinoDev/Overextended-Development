@@ -11,10 +11,6 @@ RegisterNetEvent("ox:setActiveCharacter", function(character)
     InitAppearance()
 end)
 
----@todo groups
--- RegisterNetEvent("ox:setGroup", function(group, grade)
--- end)
-
 function Framework.GetPlayerGender()
     return player.get('gender') == 'female' and 'Female' or 'Male'
 end
@@ -33,9 +29,15 @@ end
 
 function Framework.GetRankInputValues() end
 
-function Framework.GetJobGrade() end
+function Framework.GetJobGrade()
+    local _, grade = player.getGroupByType('job')
+    return grade or 0
+end
 
-function Framework.GetGangGrade() end
+function Framework.GetGangGrade()
+    local _, grade = player.getGroupByType('gang')
+    return grade or 0
+end
 
 function Framework.CachePed() end
 

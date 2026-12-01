@@ -15,11 +15,21 @@ function Framework.RemoveMoney(playerId, type, amount)
 end
 
 function Framework.GetJob()
-    return ---@todo
+    local name, grade = Ox.GetPlayer(playerId).getGroupByType('job')
+
+    return {
+        name = name or 'unemployed',
+        grade = { level = grade or 0 }
+    }
 end
 
 function Framework.GetGang()
-    return ---@todo
+    local name, grade = Ox.GetPlayer(playerId).getGroupByType('´gang')
+
+    return {
+        name = name or 'none',
+        grade = { level = grade or 0 }
+    }
 end
 
 function Framework.SaveAppearance(appearance, charId)
