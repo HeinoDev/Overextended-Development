@@ -2,8 +2,8 @@
 node_modules/
 .env
 *.log.*
-
 *.log
 AGENTS.md
-/[ox]/ox_inventory/web/images/
-heino_hud
+/\[ox\]/ox_inventory/web/images/
+heino_hud/
+/\[stream\]/
