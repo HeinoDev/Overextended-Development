@@ -1,0 +1,27 @@
+{
+  "garage": "Garage",
+  "legion_garage": "Legion Square Garage",
+  "open_garage": "[E] %s",
+  "no_vehicles": "No vehicles are stored here.",
+  "too_far": "You are too far from the garage.",
+  "store_failed": "Unable to store vehicle.",
+  "not_owner_driver": "You must be driving your own vehicle.",
+  "vehicle_busy": "Vehicle is busy.",
+  "passengers": "Passengers must leave the vehicle.",
+  "stored": "Vehicle stored.",
+  "retrieve_failed": "Unable to retrieve vehicle.",
+  "garage_busy": "Garage is busy.",
+  "vehicle_unavailable": "Vehicle not available.",
+  "spawn_blocked": "The spawn point is blocked.",
+  "spawn_failed": "Unable to spawn vehicle.",
+  "retrieved": "Vehicle retrieved.",
+
+  "creator_controls": "**Garage creator**  \n[E] Add polygon corner  \n[G] Add spawn at Adder preview  \n[Backspace] Undo last addition  \n[Enter] Finish  \n[X] Cancel  \nAim at a flat surface; camera direction sets spawn heading.",
+  "creator_invalid": "Add a simple polygon with at least three points and at least one vehicle spawn.",
+  "creator_title": "Create garage",
+  "creator_name": "Garage name",
+  "creator_bad_name": "Use a unique name containing letters or numbers, with an ID of at most 43 characters.",
+  "creator_copied": "Garage entry sent to clipboard. Paste it inside Garages in config.lua.",
+  "creator_no_surface": "Aim at a nearby flat surface to place a vehicle spawn.",
+  "creator_preview_failed": "Unable to load the Adder preview."
+}

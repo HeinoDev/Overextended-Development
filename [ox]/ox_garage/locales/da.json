@@ -1,0 +1,27 @@
+{
+  "garage": "Garage",
+  "legion_garage": "Legion Square Garage",
+  "open_garage": "[E] %s",
+  "no_vehicles": "Der er ingen køretøjer i denne garage.",
+  "too_far": "Du er for langt fra garagen.",
+  "store_failed": "Køretøjet kunne ikke parkeres.",
+  "not_owner_driver": "Du skal sidde bag rattet i dit eget køretøj.",
+  "vehicle_busy": "Køretøjet er optaget.",
+  "passengers": "Passagererne skal forlade køretøjet.",
+  "stored": "Køretøjet er parkeret.",
+  "retrieve_failed": "Køretøjet kunne ikke hentes.",
+  "garage_busy": "Garagen er optaget.",
+  "vehicle_unavailable": "Køretøjet er ikke tilgængeligt.",
+  "spawn_blocked": "Udkørslen er blokeret.",
+  "spawn_failed": "Køretøjet kunne ikke oprettes.",
+  "retrieved": "Køretøjet er hentet.",
+
+  "creator_controls": "**Creator**  \n[E] Tilføj polygonhjørne  \n[6] Tilføj plads ved Adder-forhåndsvisningen  \n[Backspace] Fortryd seneste tilføjelse  \n[Enter] Afslut  \n[X] Annuller  \nSigt på en plan overflade; kameraets retning angiver køretøjets retning.",
+  "creator_invalid": "Tilføj en simpel polygon med mindst tre punkter og mindst én køretøjsplads.",
+  "creator_title": "Opret garage",
+  "creator_name": "Garagens navn",
+  "creator_bad_name": "Brug et unikt navn med bogstaver eller tal og et ID på højst 43 tegn.",
+  "creator_copied": "Garagekonfigurationen er sendt til udklipsholderen. Indsæt den i Garages i config.lua.",
+  "creator_no_surface": "Sigt på en nærliggende plan overflade for at placere en køretøjsplads.",
+  "creator_preview_failed": "Adder-forhåndsvisningen kunne ikke indlæses."
+}
