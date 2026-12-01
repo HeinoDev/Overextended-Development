@@ -1,17 +1,5 @@
 import { Vector3 } from './Vector3.js';
 
-/**
- * @author mrdoob / http://mrdoob.com/
- * @author supereggbert / http://www.paulbrunt.co.uk/
- * @author philogb / http://blog.thejit.org/
- * @author jordi_ros / http://plattsoft.com
- * @author D1plo1d / http://github.com/D1plo1d
- * @author alteredq / http://alteredqualia.com/
- * @author mikael emtinger / http://gomo.se/
- * @author timknip / http://www.floorplanner.com/
- * @author bhouston / http://clara.io
- * @author WestLangley / http://github.com/WestLangley
- */
 
 function Matrix4() {
 
@@ -125,7 +113,6 @@ Object.assign( Matrix4.prototype, {
 
 		return function extractRotation( m ) {
 
-			// this method does not support reflection matrices
 
 			var te = this.elements;
 			var me = m.elements;
@@ -273,12 +260,10 @@ Object.assign( Matrix4.prototype, {
 
 		}
 
-		// bottom row
 		te[ 3 ] = 0;
 		te[ 7 ] = 0;
 		te[ 11 ] = 0;
 
-		// last column
 		te[ 12 ] = 0;
 		te[ 13 ] = 0;
 		te[ 14 ] = 0;
@@ -315,7 +300,6 @@ Object.assign( Matrix4.prototype, {
 
 			if ( z.lengthSq() === 0 ) {
 
-				// eye and target are in the same position
 
 				z.z = 1;
 
@@ -326,7 +310,6 @@ Object.assign( Matrix4.prototype, {
 
 			if ( x.lengthSq() === 0 ) {
 
-				// up and z are parallel
 
 				if ( Math.abs( up.z ) === 1 ) {
 
@@ -461,44 +444,21 @@ Object.assign( Matrix4.prototype, {
 		var n31 = te[ 2 ], n32 = te[ 6 ], n33 = te[ 10 ], n34 = te[ 14 ];
 		var n41 = te[ 3 ], n42 = te[ 7 ], n43 = te[ 11 ], n44 = te[ 15 ];
 
-		//TODO: make this more efficient
-		//( based on http://www.euclideanspace.com/maths/algebra/matrix/functions/inverse/fourD/index.htm )
+		var a0 = n11 * n22 - n12 * n21;
+		var a1 = n11 * n23 - n13 * n21;
+		var a2 = n11 * n24 - n14 * n21;
+		var a3 = n12 * n23 - n13 * n22;
+		var a4 = n12 * n24 - n14 * n22;
+		var a5 = n13 * n24 - n14 * n23;
 
-		return (
-			n41 * (
-				+ n14 * n23 * n32
-				 - n13 * n24 * n32
-				 - n14 * n22 * n33
-				 + n12 * n24 * n33
-				 + n13 * n22 * n34
-				 - n12 * n23 * n34
-			) +
-			n42 * (
-				+ n11 * n23 * n34
-				 - n11 * n24 * n33
-				 + n14 * n21 * n33
-				 - n13 * n21 * n34
-				 + n13 * n24 * n31
-				 - n14 * n23 * n31
-			) +
-			n43 * (
-				+ n11 * n24 * n32
-				 - n11 * n22 * n34
-				 - n14 * n21 * n32
-				 + n12 * n21 * n34
-				 + n14 * n22 * n31
-				 - n12 * n24 * n31
-			) +
-			n44 * (
-				- n13 * n22 * n31
-				 - n11 * n23 * n32
-				 + n11 * n22 * n33
-				 + n13 * n21 * n32
-				 - n12 * n21 * n33
-				 + n12 * n23 * n31
-			)
+		var b0 = n31 * n42 - n32 * n41;
+		var b1 = n31 * n43 - n33 * n41;
+		var b2 = n31 * n44 - n34 * n41;
+		var b3 = n32 * n43 - n33 * n42;
+		var b4 = n32 * n44 - n34 * n42;
+		var b5 = n33 * n44 - n34 * n43;
 
-		);
+		return a0 * b5 - a1 * b4 + a2 * b3 + a3 * b2 - a4 * b1 + a5 * b0;
 
 	},
 
@@ -533,7 +493,6 @@ Object.assign( Matrix4.prototype, {
 
 	getInverse: function ( m, throwOnDegenerate ) {
 
-		// based on http://www.euclideanspace.com/maths/algebra/matrix/functions/inverse/fourD/index.htm
 		var te = this.elements,
 			me = m.elements,
 
@@ -687,7 +646,6 @@ Object.assign( Matrix4.prototype, {
 
 	makeRotationAxis: function ( axis, angle ) {
 
-		// Based on http://www.gamedev.net/reference/articles/article1199.asp
 
 		var c = Math.cos( angle );
 		var s = Math.sin( angle );
@@ -787,7 +745,6 @@ Object.assign( Matrix4.prototype, {
 			var sy = vector.set( te[ 4 ], te[ 5 ], te[ 6 ] ).length();
 			var sz = vector.set( te[ 8 ], te[ 9 ], te[ 10 ] ).length();
 
-			// if determine is negative, we need to invert one scale
 			var det = this.determinant();
 			if ( det < 0 ) sx = - sx;
 
@@ -795,7 +752,6 @@ Object.assign( Matrix4.prototype, {
 			position.y = te[ 13 ];
 			position.z = te[ 14 ];
 
-			// scale the rotation part
 			matrix.copy( this );
 
 			var invSX = 1 / sx;

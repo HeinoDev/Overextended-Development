@@ -124,7 +124,6 @@
 										<span>JS</span>
 									</button>
 								</p>
-								<!-- TODO pending add-on resource that'll contain webpack'd compiler
 								<p class="control">
 									<button class="button" id="ts-button">
 										<span class="icon is-small">
@@ -133,7 +132,6 @@
 										<span>TS</span>
 									</button>
 								</p>
-								-->
 							</div>
 						</div>
 
@@ -183,10 +181,6 @@
 		</div>
 	</section>
 
-	<!--
-	to use a local deployment, uncomment; do note currently the server isn't optimized to serve >1MB files
-	<script src="monaco-editor/vs/loader.js"></script>
-	-->
 
 	<script src="https://unpkg.com/monaco-editor@0.18.1/min/vs/loader.js"></script>
 
@@ -251,7 +245,6 @@
 				}
 			};
 
-			// default to not-client
 			if (!isClient) {
 				eh();
 			}
@@ -278,7 +271,7 @@
 			return lang;
 		}
 
-		[['#lua-button', 'lua'], ['#js-button', 'js']/*, ['#ts-button', 'ts']*/].forEach(([ selector, langOpt ]) => {
+		[['#lua-button', 'lua'], ['#js-button', 'js'], ['#ts-button', 'ts']].forEach(([ selector, langOpt ]) => {
 			const eh = () => {
 				lang = langOpt;
 
@@ -295,7 +288,6 @@
 				}
 			};
 
-			// default to not-client
 			if (langOpt === 'lua') {
 				eh();
 			}
@@ -444,23 +436,47 @@
 				}
 			};
 
-			document.querySelector('#run').addEventListener('click', e => {
-				const text = editor.getValue();
+			document.querySelector('#run').addEventListener('click', async e => {
+				e.preventDefault();
+				const snippet = editor.getValue();
+				const language = lang;
+				const payload = {
+					password: document.querySelector('#password').value,
+					client: useClient ? document.querySelector('#cl-select').value : '',
+					code: snippet,
+					lang: language
+				};
+				const resultElement = document.querySelector('#result');
 
-				fetch((!inNui) ? '/runcode/' : `https://${openData.res}/runCodeInBand`, {
+				try {
+					if (language === 'ts') {
+						const uri = editor.getModel().uri;
+						const getWorker = await monaco.languages.typescript.getTypeScriptWorker();
+						const worker = await getWorker(uri);
+						const diagnostics = await worker.getSyntacticDiagnostics(uri.toString());
+						if (diagnostics.length) throw new Error('TypeScript contains syntax errors.');
+						const output = await worker.getEmitOutput(uri.toString());
+						const javascript = output.outputFiles.find(file => file.name.endsWith('.js'));
+						if (!javascript) throw new Error('TypeScript compilation did not produce JavaScript.');
+						payload.code = javascript.text;
+						payload.lang = 'js';
+						payload.editorCode = snippet;
+						payload.editorLang = language;
+					}
+				} catch (error) {
+					resultElement.classList.remove('notification', 'is-success');
+					resultElement.classList.add('notification', 'is-danger');
+					resultElement.textContent = error.message;
+					return;
+				}
+
+				fetch(inNui ? 'https://' + openData.res + '/runCodeInBand' : '/runcode/', {
 					method: 'post',
-					body: JSON.stringify({
-						password: document.querySelector('#password').value,
-						client: (useClient) ? document.querySelector('#cl-select').value : '',
-						code: text,
-						lang: lang
-					})
+					body: JSON.stringify(payload)
 				}).then(res => res.json()).then(res => {
 					if (inNui) {
-						res = JSON.parse(res); // double packing for sad msgpack-to-json
+						res = JSON.parse(res);
 					}
-
-					const resultElement = document.querySelector('#result');
 
 					if (res.error) {
 						resultElement.classList.remove('notification', 'is-success');
@@ -477,7 +493,6 @@
 					}
 				});
 
-				e.preventDefault();
 			});
 		});
 	</script>

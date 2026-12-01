@@ -1,14 +1,17 @@
--- used when muted
 local disableUpdates = false
 local isListenerEnabled = false
 local plyCoords = GetEntityCoords(PlayerPedId())
 proximity = MumbleGetTalkerProximity()
 currentTargets = {}
 
--- a list of all the players the current client us listening to
--- the value will be set to false if we didn't actually start listening to them (in situations where their channel didn't exist)
--- TODO: PR a native to let us get if we're listening to a certain channel.
 local listeners = {}
+
+exports('isSpectatorListeningToChannel', function(channel)
+	for _, listeningChannel in pairs(listeners) do
+		if listeningChannel and listeningChannel == channel then return true end
+	end
+	return false
+end)
 
 function orig_addProximityCheck(ply)
 	local tgtPed = GetPlayerPed(ply)
@@ -29,7 +32,6 @@ end)
 
 function addNearbyPlayers()
 	if disableUpdates then return end
-	-- update here so we don't have to update every call of addProximityCheck
 	plyCoords = GetEntityCoords(PlayerPedId())
 	proximity = MumbleGetTalkerProximity()
 	currentTargets = {}
@@ -53,13 +55,6 @@ function addNearbyPlayers()
 		local serverId = GetPlayerServerId(ply)
 		local shouldAdd, distance = addProximityCheck(ply)
 		if shouldAdd then
-			-- if distance then
-			-- 	currentTargets[serverId] = distance
-			-- else
-			-- 	-- backwards compat, maybe remove in v7
-			-- 	currentTargets[serverId] = 15.0
-			-- end
-			-- logger.verbose('Added %s as a voice target', serverId)
 			local channel = MumbleGetVoiceChannelFromServerId(serverId)
 			if channel ~= -1 then
 				MumbleAddVoiceTargetChannel(voiceTarget, channel)
@@ -69,24 +64,20 @@ function addNearbyPlayers()
 end
 
 function addChannelListener(serverId)
-	-- not in the documentation, but this will return -1 whenever the client isn't in a channel
 	local channel = MumbleGetVoiceChannelFromServerId(serverId)
 	if channel ~= -1 then
 		MumbleAddVoiceChannelListen(channel)
 		logger.verbose("Adding %s to listen table", serverId)
 	end
-	listeners[serverId] = channel ~= -1
+	listeners[serverId] = channel ~= -1 and channel or false
 end
 
 function removeChannelListener(serverId)
-	if listeners[serverId] then
-		local channel = MumbleGetVoiceChannelFromServerId(serverId)
-		if channel ~= -1 then
-			MumbleRemoveVoiceChannelListen(channel)
-		end
+	local channel = listeners[serverId]
+	if channel then
+		MumbleRemoveVoiceChannelListen(channel)
 		logger.verbose("Removing %s from listen table", serverId)
 	end
-	-- remove the listener if they exist
 	listeners[serverId] = nil
 end
 
@@ -111,14 +102,12 @@ function setSpectatorMode(enabled)
 			::skip_loop::
 		end
 
-		-- cleanup table if we stop listening
 		listeners = {}
 	end
 end
 
 function tryListeningToFailedListeners()
 	for src, isListening in pairs(listeners) do
-		-- if we failed to listen before we'll be set to false
 		if not isListening then
 			addChannelListener(src)
 		end
@@ -143,7 +132,6 @@ exports("setListenerOverride", function(enabled)
 	listenerOverride = enabled
 end)
 
--- cache talking status so we only send a nui message when its not the same as what it was before
 local lastTalkingStatus = false
 local lastRadioStatus = false
 local voiceState = "proximity"
@@ -153,11 +141,9 @@ CreateThread(function()
 		{ name = "duration",  help = "(opt) the duration the mute in seconds (default: 900)" }
 	})
 	while true do
-		-- wait for mumble to reconnect
 		while not MumbleIsConnected() or not isInitialized do
 			Wait(100)
 		end
-		-- Leave the check here as we don't want to do any of this logic
 		if GetConvarInt('voice_enableUi', 1) == 1 then
 			local curTalkingStatus = MumbleIsPlayerTalking(PlayerId()) == 1
 			if lastRadioStatus ~= radioPressed or lastTalkingStatus ~= curTalkingStatus then
@@ -172,7 +158,6 @@ CreateThread(function()
 
 		if voiceState == "proximity" then
 			addNearbyPlayers()
-			-- What a name, wowza
 			local cam = GetConvarInt("voice_disableAutomaticListenerOnCamera", 0) ~= 1 and GetRenderingCam() or -1
 			local isSpectating = NetworkIsInSpectatorMode() or cam ~= -1
 			if not isListenerEnabled and (isSpectating or listenerOverride) then
@@ -194,7 +179,6 @@ exports("setVoiceState", function(_voiceState, channel)
 	voiceState = _voiceState
 	if voiceState == "channel" then
 		type_check({ channel, "number" })
-		-- 65535 is the highest a client id can go, so we add that to the base channel so we don't manage to get onto a players channel
 		channel = channel + 65535
 		MumbleSetVoiceChannel(channel)
 		while MumbleGetVoiceChannelFromServerId(playerServerId) ~= channel do
@@ -239,7 +223,6 @@ exports("removeVoiceMode", function(name)
 		local voiceMode = Cfg.voiceModes[i]
 		if voiceMode[2] == name then
 			table.remove(Cfg.voiceModes, i)
-			-- Reset our current range if we had it
 			if mode == i then
 				local newMode = Cfg.voiceModes[1]
 				mode = 1

@@ -11,7 +11,7 @@ dependencies {
 
 lua54 'yes'
 
-shared_script 'shared.lua'
+shared_scripts { 'shared.lua', 'config.lua' }
 
 client_scripts {
 	'client/utils/*',
@@ -30,8 +30,7 @@ server_scripts {
 
 files {
 	'ui/*.ogg',
-	'ui/css/*.css',
-	'ui/js/*.js',
+	'ui/assets/*',
 	'ui/index.html',
 }
 

@@ -1,10 +1,7 @@
-Cfg = {}
-
 voiceTarget = 1
 
 gameVersion = GetGameName()
 
--- these are just here to satisfy linting
 if not IsDuplicityVersion() then
 	LocalPlayer = LocalPlayer
 	playerServerId = GetPlayerServerId(PlayerId())
@@ -43,21 +40,6 @@ if not IsDuplicityVersion() then
 end
 Player = Player
 Entity = Entity
-
-if GetConvar('voice_useNativeAudio', 'false') == 'true' then
-	-- native audio distance seems to be larger then regular gta units
-	Cfg.voiceModes = {
-		{ 1.5, "Whisper" }, -- Whisper speech distance in gta distance units
-		{ 3.0, "Normal" },  -- Normal speech distance in gta distance units
-		{ 6.0, "Shouting" } -- Shout speech distance in gta distance units
-	}
-else
-	Cfg.voiceModes = {
-		{ 3.0,  "Whisper" }, -- Whisper speech distance in gta distance units
-		{ 7.0,  "Normal" },  -- Normal speech distance in gta distance units
-		{ 15.0, "Shouting" } -- Shout speech distance in gta distance units
-	}
-end
 
 logger = {
 	log = function(message, ...)
@@ -112,8 +94,6 @@ local function types(args)
 	return false, argType
 end
 
---- does a type check and errors if an invalid type is sent
----@param ... table a table with the variable being the first argument and the expected type being the second
 function type_check(...)
 	local vars = { ... }
 	for i = 1, #vars do

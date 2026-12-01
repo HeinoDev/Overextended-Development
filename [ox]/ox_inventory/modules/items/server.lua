@@ -1,14 +1,13 @@
 if not lib then return end
 
 local Items = {}
-local ItemList = require 'modules.items.shared' --[[@as table<string, OxServerItem>]]
+local ItemList = require 'modules.items.shared'
 local Utils = require 'modules.utils.server'
 
 TriggerEvent('ox_inventory:itemList', ItemList)
 
 Items.containers = require 'modules.items.containers'
 
--- Possible metadata when creating garbage
 local trash = {
 	{description = 'A discarded burger carton.', weight = 50, image = 'trash_burger'},
 	{description = 'An empty soda can.', weight = 20, image = 'trash_can'},
@@ -18,9 +17,6 @@ local trash = {
 	{description = 'An old rolled up newspaper.', weight = 200, image = 'WEAPON_ACIDPACKAGE'},
 }
 
----@param _ table?
----@param name string?
----@return table?
 local function getItem(_, name)
     if not name then return ItemList end
 
@@ -35,16 +31,19 @@ local function getItem(_, name)
     return ItemList[name]
 end
 
-setmetatable(Items --[[@as table]], {
+setmetatable(Items, {
 	__call = getItem
 })
 
----@cast Items +fun(itemName: string): OxServerItem
----@cast Items +fun(): table<string, OxServerItem>
 
--- Support both names
 exports('Items', function(item) return getItem(nil, item) end)
 exports('ItemList', function(item) return getItem(nil, item) end)
+
+local function serializeDatabaseItem(item)
+	local description = item.description and ('\n\t\tdescription = %q,'):format(item.description) or ''
+	return ('\n\n\t[%q] = {\n\t\tlabel = %q,\n\t\tweight = %q,\n\t\tstack = %q,\n\t\tclose = %q,%s\n\t},\n')
+		:format(item.name, item.label, item.weight, item.stack, item.close, description)
+end
 
 local Inventory
 
@@ -63,50 +62,42 @@ CreateThread(function()
 			for i = 1, #items do
 				local item = items[i]
 
-				if not ItemList[item.name] then
+				if type(item.name) == 'string' and item.name ~= '' and not ItemList[item.name] then
+					item.label = item.label or item.name
 					item.close = item.closeonuse == nil and true or item.closeonuse
 					item.stack = item.stackable == nil and true or item.stackable
-					item.description = item.description
 					item.weight = item.weight or 0
 					dump[i] = item
 					count += 1
 				end
 			end
 
-			if table.type(dump) ~= "empty" then
-				local file = {string.strtrim(LoadResourceFile(shared.resource, 'data/items.lua'))}
-				file[1] = file[1]:gsub('}$', '')
+			if next(dump) then
+				local contents = LoadResourceFile(shared.resource, 'data/items.lua')
+				local body = contents and string.strtrim(contents):match('^(.*)}$')
 
-				---@todo separate into functions for reusability, properly handle nil values
-				local itemFormat = [[
+				if body then
+					local file, pending = { body }, {}
 
-	[%q] = {
-		label = %q,
-		weight = %s,
-		stack = %s,
-		close = %s,
-		description = %q
-	},
-]]
-				local fileSize = #file
-
-				for _, item in pairs(dump) do
-					if not ItemList[item.name] then
-						fileSize += 1
-
-						local itemStr = itemFormat:format(item.name, item.label, item.weight, item.stack, item.close, item.description and json.encode(item.description) or 'nil')
-						-- temporary solution for nil values
-						itemStr = itemStr:gsub('[%s]-[%w]+ = "?nil"?,?', '')
-						file[fileSize] = itemStr
-						ItemList[item.name] = item
+					for _, item in pairs(dump) do
+						if not pending[item.name] then
+							file[#file + 1] = serializeDatabaseItem(item)
+							pending[item.name] = item
+						end
 					end
+
+					file[#file + 1] = '}'
+
+					if SaveResourceFile(shared.resource, 'data/items.lua', table.concat(file), -1) then
+						for name, item in pairs(pending) do ItemList[name] = item end
+						shared.info(count, 'items have been copied from the database.')
+						shared.info('You should restart the resource to load the new items.')
+					else
+						warn('Unable to save imported items to data/items.lua.')
+					end
+				else
+					warn('Unable to read the item table in data/items.lua.')
 				end
-
-				file[fileSize+1] = '}'
-
-				SaveResourceFile(shared.resource, 'data/items.lua', table.concat(file), -1)
-				shared.info(count, 'items have been copied from the database.')
-				shared.info('You should restart the resource to load the new items.')
 			end
 
 			shared.info('Database contains', #items, 'items.')
@@ -124,7 +115,7 @@ CreateThread(function()
 	end
 
 	shared.info(('Inventory has loaded %d items'):format(count))
-	collectgarbage('collect') -- clean up from initialisation
+	collectgarbage('collect')
 	shared.ready = true
 end)
 
@@ -160,22 +151,15 @@ end
 
 local TriggerEventHooks = require 'modules.hooks.server'
 
----@param inv inventory
----@param item OxServerItem
----@param metadata any
----@param count number
----@return table, number
----Generates metadata for new items being created through AddItem, buyItem, etc.
 function Items.Metadata(inv, item, metadata, count)
 	if type(inv) ~= 'table' then inv = Inventory(inv) end
 	if not item.weapon then metadata = not metadata and {} or type(metadata) == 'string' and {type=metadata} or metadata end
 	if not count then count = 1 end
 
-	---@cast metadata table<string, any>
 
 	if item.weapon then
 		if type(metadata) ~= 'table' then metadata = {} end
-		if not metadata.durability then 
+		if not metadata.durability then
 			metadata = setItemDurability(item, metadata)
 		end
 		if not metadata.ammo and item.ammoname then metadata.ammo = 0 end
@@ -245,11 +229,6 @@ function Items.Metadata(inv, item, metadata, count)
 	return metadata, count
 end
 
----@param metadata table<string, any>
----@param item OxServerItem
----@param name string
----@param ostime number
----Validate (and in some cases convert) item metadata when an inventory is being loaded.
 function Items.CheckMetadata(metadata, item, name, ostime)
 	if metadata.bag then
 		metadata.container = metadata.bag
@@ -302,13 +281,6 @@ function Items.CheckMetadata(metadata, item, name, ostime)
 	return metadata
 end
 
----Update item durability, and call `Inventory.RemoveItem` if it was removed from decay.
----@param inv OxInventory
----@param slot SlotWithItem
----@param item OxServerItem
----@param value? number
----@param ostime? number
----@return boolean? removed
 function Items.UpdateDurability(inv, slot, item, value, ostime)
     local durability = slot.metadata.durability or value
 
@@ -337,8 +309,6 @@ function Items.UpdateDurability(inv, slot, item, value, ostime)
     }, true)
 end
 
----@deprecated
----Use the 'ox_inventory:usedItem' event or the 'usingItem' or 'buyItem' hooks
 local function Item(name, cb)
 	local item = ItemList[name]
 
@@ -347,27 +317,9 @@ local function Item(name, cb)
 	end
 end
 
------------------------------------------------------------------------------------------------
--- Serverside item functions
------------------------------------------------------------------------------------------------
 
--- Item('testburger', function(event, item, inventory, slot, data)
--- 	if event == 'usingItem' then
--- 		if Inventory.GetItem(inventory, item, inventory.items[slot].metadata, true) > 0 then
--- 			-- if we return false here, we can cancel item use
--- 			return {
--- 				inventory.label, event, 'external item use poggies'
--- 			}
--- 		end
 
--- 	elseif event == 'usedItem' then
--- 		print(('%s just ate a %s from slot %s'):format(inventory.label, item.label, slot))
 
--- 	elseif event == 'buying' then
--- 		print(data.id, data.coords, json.encode(data.items[slot], {indent=true}))
--- 	end
--- end)
 
------------------------------------------------------------------------------------------------
 
 return Items

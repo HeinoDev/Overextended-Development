@@ -25,10 +25,8 @@ exports('setStashTarget', function(id, owner)
 	StashTarget = id and {id=id, owner=owner}
 end)
 
----@type boolean | number
 local invBusy = true
 
----@type boolean?
 local invOpen = false
 local IsPedCuffed = IsPedCuffed
 local playerPed = cache.ped
@@ -64,8 +62,6 @@ local function canOpenInventory()
     return true
 end
 
----@param ped number
----@return boolean
 local function canOpenTarget(ped)
 	return IsPedFatallyInjured(ped)
 	or IsEntityPlayingAnim(ped, 'dead', 'dead_a', 3)
@@ -76,17 +72,6 @@ local function canOpenTarget(ped)
 	or IsEntityPlayingAnim(ped, 'random@mugging3', 'handsup_standing_base', 3)
 end
 
----@class OpenInventory
----@field id string | integer
----@field label string
----@field type string
----@field slots integer
----@field weight integer
----@field maxWeight integer
----@field coords? vector3
----@field distance? integer
----@field instance? string | number
----@field [string] unknown
 local defaultInventory = {
 	type = 'newdrop',
 	slots = shared.dropslots,
@@ -100,8 +85,11 @@ local currentInventory = defaultInventory
 local function closeTrunk()
 	if currentInventory.type == 'trunk' then
 		local coords = GetEntityCoords(playerPed, true)
-		---@todo animation for vans?
-		Utils.PlayAnimAdvanced(0, 'anim@heists@fleeca_bank@scope_out@return_case', 'trevor_action', coords.x, coords.y, coords.z, 0.0, 0.0, GetEntityHeading(playerPed), 2.0, 2.0, 1000, 49, 0.25)
+		local entity = currentInventory.entity
+		local isVan = entity and DoesEntityExist(entity) and GetVehicleClass(entity) == 12
+		local dict = isVan and 'mini@repair' or 'anim@heists@fleeca_bank@scope_out@return_case'
+		local clip = isVan and 'fixing_a_ped' or 'trevor_action'
+		Utils.PlayAnimAdvanced(0, dict, clip, coords.x, coords.y, coords.z, 0.0, 0.0, GetEntityHeading(playerPed), 2.0, 2.0, 1000, 49, 0.25)
 
 		CreateThread(function()
 			local entity = currentInventory.entity
@@ -123,9 +111,6 @@ local CraftingBenches = require 'modules.crafting.client'
 local Vehicles = lib.load('data.vehicles')
 local Inventory = require 'modules.inventory.client'
 
----@param inv string?
----@param data any?
----@return boolean?
 function client.openInventory(inv, data)
 	if invOpen == nil then return end
 
@@ -145,7 +130,6 @@ function client.openInventory(inv, data)
 
 			if inv ~= 'drop' and inv ~= 'container' then
 				if (data?.id or data) == currentInventory.id then
-					-- Triggering exports.ox_inventory:openInventory('stash', 'mystash') twice in rapid succession is weird behaviour
 					return warn(("script tried to open inventory, but it is already open\n%s"):format(Citizen.InvokeNative(`FORMAT_STACK_TRACE` & 0xFFFFFFFF, nil, 0, Citizen.ResultAsString())))
 				else
 					return client.closeInventory()
@@ -153,14 +137,8 @@ function client.openInventory(inv, data)
 			end
 		end
 	elseif IsNuiFocused() then
-		-- If triggering from another nui, may need to wait for focus to end.
 		Wait(100)
 
-        -- People still complain about this being an "error" and ask "how fix" despite being a warning
-        -- for people with above room-temperature iqs to look into resource conflicts on their own.
-		-- if IsNuiFocused() then
-		-- 	warn('other scripts have nui focus and may cause issues (e.g. disable focus, prevent input, overlap inventory window)')
-		-- end
 	end
 
 	if inv == 'dumpster' and cache.vehicle then
@@ -239,7 +217,7 @@ function client.openInventory(inv, data)
             if not data then
                 local input = lib.inputDialog(locale('police_evidence'), {
                     { label = locale('locker_number'), type = 'number', required = true, icon = 'calculator' }
-                }) --[[@as number[]? ]]
+                })
 
                 if not input then return end
 
@@ -254,7 +232,6 @@ function client.openInventory(inv, data)
         return lib.notify({ id = accessError, type = 'error', description = locale(accessError) })
     end
 
-    -- Stash does not exist
     if not left then
         if left == false then return false end
 
@@ -301,10 +278,12 @@ function client.openInventory(inv, data)
 
     if inv == 'trunk' then
         SetTimeout(200, function()
-            ---@todo animation for vans?
-            Utils.PlayAnim(0, 'anim@heists@prison_heiststation@cop_reactions', 'cop_b_idle', 3.0, 3.0, -1, 49, 0.0, 0, 0, 0)
-
             local entity = data.entity or NetworkGetEntityFromNetworkId(data.netid)
+            local isVan = GetVehicleClass(entity) == 12
+            local dict = isVan and 'mini@repair' or 'anim@heists@prison_heiststation@cop_reactions'
+            local clip = isVan and 'fixing_a_ped' or 'cop_b_idle'
+            Utils.PlayAnim(0, dict, clip, 3.0, 3.0, -1, 49, 0.0, 0, 0, 0)
+
             currentInventory.entity = entity
             currentInventory.door = data.door
 
@@ -358,13 +337,11 @@ local Animations = lib.load('data.animations')
 local Items = require 'modules.items.client'
 local usingItem = false
 
----@param data { name: string, label: string, count: number, slot: number, metadata: table<string, any>, weight: number }
 lib.callback.register('ox_inventory:usingItem', function(data, noAnim)
 	local item = Items[data.name]
 
 	if item and usingItem then
 		if not item.client then return true end
-		---@cast item +OxClientProps
 		item = item.client
 
 		if type(item.anim) == 'string' then
@@ -386,7 +363,6 @@ lib.callback.register('ox_inventory:usingItem', function(data, noAnim)
 		if not item.disable then
 			item.disable = { combat = true }
 		elseif item.disable.combat == nil then
-			-- Backwards compatibility; you probably don't want people shooting while eating and bandaging anyway
 			item.disable.combat = true
 		end
 
@@ -397,7 +373,7 @@ lib.callback.register('ox_inventory:usingItem', function(data, noAnim)
 			canCancel = item.cancel,
 			disable = item.disable,
 			anim = item.anim or item.scenario,
-			prop = item.prop --[[@as ProgressProps]]
+			prop = item.prop
 		})) and not PlayerData.dead
 
 		if success then
@@ -430,9 +406,6 @@ local function canUseItem(isAmmo)
     and not IsPedShooting(playerPed)
 end
 
----@param data table
----@param cb fun(response: SlotWithItem | false)?
----@param noAnim? boolean
 local function useItem(data, cb, noAnim)
 	local slotData, result = PlayerData.inventory[data.slot]
 
@@ -453,7 +426,6 @@ local function useItem(data, cb, noAnim)
     if invOpen and data.close then client.closeInventory() end
 
     usingItem = true
-    ---@type boolean?
     result = lib.callback.await('ox_inventory:useItem', 200, data.name, data.slot, slotData.metadata, noAnim)
 
 	if result and cb then
@@ -479,8 +451,6 @@ end)
 AddEventHandler('ox_inventory:item', useItem)
 exports('useItem', useItem)
 
----@param slot number
----@return boolean?
 local function useSlot(slot, noAnim)
 	local item = PlayerData.inventory[slot]
 	if not item then return end
@@ -493,13 +463,10 @@ local function useSlot(slot, noAnim)
 			return lib.notify({ id = 'weapon_hand_required', type = 'error', description = locale('weapon_hand_required') })
 		end
 
-		local durability = item.metadata.durability --[[@as number?]]
-		local consume = data.consume --[[@as number?]]
-		local label = item.metadata.label or item.label --[[@as string]]
+		local durability = item.metadata.durability
+		local consume = data.consume
+		local label = item.metadata.label or item.label
 
-		-- Naive durability check to get an early exit
-		-- People often don't call the 'useItem' export and then complain about "broken" items being usable
-		-- This won't work with degradation since we need access to os.time on the server
 		if durability and durability <= 100 and consume then
 			if durability <= 0 then
 				return lib.notify({ type = 'error', description = locale('no_durability', label) })
@@ -517,7 +484,7 @@ local function useSlot(slot, noAnim)
 
 			if data.export then
 				return data.export(data, {name = item.name, slot = item.slot, metadata = item.metadata})
-			elseif data.client.event then -- re-add it, so I don't need to deal with morons taking screenshots of errors when using trigger event
+			elseif data.client.event then
 				return TriggerEvent(data.client.event, data, {name = item.name, slot = item.slot, metadata = item.metadata})
 			end
 		end
@@ -627,11 +594,6 @@ local function useSlot(slot, noAnim)
 						if cache.seat > -1 or IsVehicleStopped(cache.vehicle) then
 							TaskReloadWeapon(playerPed, true)
                         else
-                            -- This is a hacky solution for forcing ammo to properly load into the
-                            -- weapon clip while driving; without it, ammo will be added but won't
-                            -- load until the player stops doing anything. i.e. if you keep shooting,
-                            -- the weapon will not reload until the clip empties.
-                            -- And yes - for some reason RefillAmmoInstantly needs to run in a loop.
                             lib.waitFor(function()
                                 RefillAmmoInstantly(playerPed)
 
@@ -661,7 +623,6 @@ local function useSlot(slot, noAnim)
 				local componentType = data.type
 				local weaponComponents = PlayerData.inventory[currentWeapon.slot].metadata.components
 
-				-- Checks if the weapon already has the same component type attached
 				for componentIndex = 1, #weaponComponents do
 					if componentType == Items[weaponComponents[componentIndex]].type then
 						return lib.notify({ id = 'component_slot_occupied', type = 'error', description = locale('component_slot_occupied', componentType) })
@@ -702,8 +663,6 @@ local function useSlot(slot, noAnim)
 end
 exports('useSlot', useSlot)
 
----@param id number
----@param slot number
 local function useButton(id, slot)
 	if PlayerData.loaded and not invBusy and not lib.progressActive() then
 		local item = PlayerData.inventory[slot]
@@ -750,12 +709,10 @@ function OnPlayerData(key, val)
     Utils.WeaponWheel()
 end
 
--- People consistently ignore errors when one of the "modules" failed to load
 if not Utils or not Weapon or not Items or not Inventory then return end
 
 local invHotkeys = false
 
----@type function?
 local function registerCommands()
 	if client.enablestealcommand then
 		RegisterCommand('steal', openNearbyInventory, false)
@@ -770,7 +727,6 @@ local function registerCommands()
 		local vehicleClass = GetVehicleClass(vehicle)
 		local checkVehicle = Vehicles.Storage[vehicleHash]
 
-		-- No storage or no glovebox
 		if (checkVehicle == 0 or checkVehicle == 2) or (not Vehicles.glovebox[vehicleClass] and not Vehicles.glovebox.models[vehicleHash]) then return end
 
 		local isOpen = client.openInventory('glovebox', { netid = NetworkGetNetworkIdFromEntity(vehicle) })
@@ -924,11 +880,8 @@ end
 RegisterNetEvent('ox_inventory:closeInventory', client.closeInventory)
 exports('closeInventory', client.closeInventory)
 
----@param data updateSlot[]
----@param weight number
 local function updateInventory(data, weight)
 	local changes = {}
-    ---@type table<string, number>
 	local itemCount = {}
 
 	for i = 1, #data do
@@ -1038,7 +991,6 @@ RegisterNetEvent('ox_inventory:inventoryConfiscated', function(message)
 end)
 
 
----@param point CPoint
 local function nearbyDrop(point)
 	if not point.instance or point.instance == currentInstance then
         DrawMarker(client.dropmarker.type, point.coords.x, point.coords.y, point.coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, client.dropmarker.scale[1], client.dropmarker.scale[2], client.dropmarker.scale[3],
@@ -1047,12 +999,10 @@ local function nearbyDrop(point)
     end
 end
 
----@param point CPoint
 local function onEnterDrop(point)
 	if not point.instance or point.instance == currentInstance and not point.entity then
 		local model = point.model or client.dropmodel
 
-        -- Prevent breaking inventory on invalid point.model instead use default client.dropmodel
         if not IsModelValid(model) and not IsModelInCdimage(model) then
             model = client.dropmodel
         end
@@ -1134,7 +1084,6 @@ RegisterNetEvent('ox_inventory:removeDrop', function(dropId)
 	end
 end)
 
----@type function?
 local function setStateBagHandler(stateId)
 	AddStateBagChangeHandler('invOpen', stateId, function(_, _, value)
 		invOpen = value
@@ -1154,7 +1103,6 @@ local function setStateBagHandler(stateId)
 		currentInstance = value
 
 		if client.drops then
-			-- Iterate over known drops and remove any points in a different instance (ignoring no instance)
 			for dropId, point in pairs(client.drops) do
 				if point.instance then
 					if point.instance ~= value then
@@ -1165,7 +1113,6 @@ local function setStateBagHandler(stateId)
 
 						point:remove()
 					else
-						-- Recreate the drop using data from the old point
 						createDrop(dropId, point)
 					end
 				end
@@ -1212,10 +1159,6 @@ end)
 RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inventory, weight, player)
 	if source == '' then return end
 
-    ---@class PlayerData
-    ---@field inventory table<number, SlotWithItem?>
-    ---@field weight number
-    ---@field groups table<string, number>
 	PlayerData = player
 	PlayerData.id = cache.playerId
 	PlayerData.source = cache.serverId
@@ -1233,7 +1176,7 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 
 	local ItemData = table.create(0, #Items)
 
-	for _, v in pairs(Items --[[@as table<string, OxClientItem>]]) do
+	for _, v in pairs(Items) do
 		local buttons = v.buttons and {} or nil
 
 		if buttons then
@@ -1302,7 +1245,6 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 	local hasTextUi
 	local uiOptions = { icon = 'fa-id-card' }
 
-	---@param point CPoint
 	local function nearbyLicense(point)
 		---@diagnostic disable-next-line: param-type-mismatch
 		DrawMarker(2, point.coords.x, point.coords.y, point.coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.2, 0.15, 30, 150, 30, 222, false, false, 0, true, false, false, false)
@@ -1398,7 +1340,7 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
                     local maxDistance = (currentInventory.distance or currentInventory.type == 'stash' and 4.8 or 1.8) + 0.2
 
 					if currentInventory.type == 'otherplayer' then
-						local id = GetPlayerFromServerId(currentInventory.id --[[@as number]])
+						local id = GetPlayerFromServerId(currentInventory.id)
 						local ped = GetPlayerPed(id)
 						local pedCoords = GetEntityCoords(ped)
 
@@ -1684,7 +1626,7 @@ RegisterNUICallback('removeAmmo', function(slot, cb)
 end)
 
 RegisterNUICallback('useItem', function(slot, cb)
-	useSlot(slot --[[@as number]])
+	useSlot(slot)
 	cb(1)
 end)
 
@@ -1817,7 +1759,6 @@ end)
 
 local swapActive = false
 
----Synchronise and validate all item movement between the NUI and server.
 RegisterNUICallback('swapItems', function(data, cb)
     if swapActive or not invOpen or invBusy or usingItem then return cb(false) end
 
@@ -1885,7 +1826,6 @@ RegisterNUICallback('swapItems', function(data, cb)
 end)
 
 RegisterNUICallback('buyItem', function(data, cb)
-	---@type boolean, false | { [1]: number, [2]: SlotWithItem, [3]: SlotWithItem | false, [4]: number}, NotifyProps
 	local response, data, message = lib.callback.await('ox_inventory:buyItem', 100, data)
 
 	if data then

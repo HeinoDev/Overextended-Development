@@ -1,142 +1,124 @@
 local radioChannel = 0
-local radioNames = {}
+local radioChannels = {}
 local disableRadioAnim = false
 local radioAnim = {
 	dict = "random@arrests",
 	anim = "generic_radio_enter",
 }
 
----@return boolean isEnabled if radioEnabled is true and LocalPlayer.state.disableRadio is 0 (no bits set)
 function isRadioEnabled()
 	return radioEnabled and LocalPlayer.state.disableRadio == 0
 end
 
---- event syncRadioData
---- syncs the current players on the radio to the client
----@param radioTable table the table of the current players on the radio
----@param localPlyRadioName string the local players name
-function syncRadioData(radioTable, localPlyRadioName)
-	radioData = radioTable
-	logger.info('[radio] Syncing radio table.')
-	if GetConvarInt('voice_debugMode', 0) >= 4 then
-		print('-------- RADIO TABLE --------')
-		tPrint(radioData)
-		print('-----------------------------')
-	end
-
-	local isEnabled = isRadioEnabled()
-
-	if isEnabled then
-		handleRadioAndCallInit()
-	end
-
-	sendUIMessage({
-		radioChannel = radioChannel,
-		radioEnabled = isEnabled
-	})
-	if GetConvarInt("voice_syncPlayerNames", 0) == 1 then
-		radioNames[playerServerId] = localPlyRadioName
-	end
+function getRadioTransmitTargets()
+	local channel = radioChannels[radioChannel]
+	return channel and channel.members or {}
 end
 
-RegisterNetEvent('pma-voice:syncRadioData', syncRadioData)
-
---- event setTalkingOnRadio
---- sets the players talking status, triggered when a player starts/stops talking.
----@param plySource number the players server id.
----@param enabled boolean whether the player is talking or not.
-function setTalkingOnRadio(plySource, enabled)
-	radioData[plySource] = enabled
-
-	if not isRadioEnabled() then return logger.info("[radio] Ignoring setTalkingOnRadio. radioEnabled: %s disableRadio: %s", radioEnabled, LocalPlayer.state.disableRadio) end
-	-- If we're on a call we don't want to toggle their voice disabled this will break calls.
-	local enabled = enabled or callData[plySource]
-	toggleVoice(plySource, enabled, 'radio')
-	playMicClicks(enabled)
-end
-RegisterNetEvent('pma-voice:setTalkingOnRadio', setTalkingOnRadio)
-
---- event addPlayerToRadio
---- adds a player onto the radio.
----@param plySource number the players server id to add to the radio.
-function addPlayerToRadio(plySource, plyRadioName)
-	radioData[plySource] = false
-	if GetConvarInt("voice_syncPlayerNames", 0) == 1 then
-		radioNames[plySource] = plyRadioName
+local function getRadioMembers(channel)
+	local data = radioChannels[channel or radioChannel]
+	local members = {}
+	if data then
+		for id, talking in pairs(data.members) do
+			members[id] = { talking = talking, name = data.names[id] }
+		end
 	end
-	logger.info('[radio] %s joined radio %s %s', plySource, radioChannel,
-		radioPressed and " while we were talking, adding them to targets" or "")
-	if radioPressed then
-		addVoiceTargets(radioData, callData)
-	end
+	return members
 end
-RegisterNetEvent('pma-voice:addPlayerToRadio', addPlayerToRadio)
 
---- event removePlayerFromRadio
---- removes the player (or self) from the radio
----@param plySource number the players server id to remove from the radio.
-function removePlayerFromRadio(plySource)
-	if plySource == playerServerId then
-		logger.info('[radio] Left radio %s, cleaning up.', radioChannel)
-		for tgt, _ in pairs(radioData) do
-			if tgt ~= playerServerId then
-				toggleVoice(tgt, false, 'radio')
+exports('getRadioMembers', getRadioMembers)
+
+local function updateRadioHud()
+	local enabled = isRadioEnabled()
+	local members = {}
+	if enabled and GetConvarInt('voice_showRadioMembers', 0) == 1 then
+		for id, member in pairs(getRadioMembers()) do
+			members[#members + 1] = { id = id, talking = member.talking, name = member.name or tostring(id) }
+		end
+		table.sort(members, function(a, b) return a.id < b.id end)
+	end
+	sendUIMessage({ radioChannel = radioChannel, radioEnabled = enabled, radioMembers = members })
+end
+
+local function refreshRadio()
+	local previous = radioData
+	radioData = {}
+	local enabled = isRadioEnabled()
+
+	if enabled then
+		for _, channel in pairs(radioChannels) do
+			for member, talking in pairs(channel.members) do
+				radioData[member] = radioData[member] or talking
 			end
 		end
-		sendUIMessage({
-			radioChannel = 0,
-			radioEnabled = radioEnabled
-		})
-		radioNames = {}
-		radioData = {}
-		addVoiceTargets(callData)
-	else
-		toggleVoice(plySource, false, 'radio')
-		if radioPressed then
-			logger.info('[radio] %s left radio %s while we were talking, updating targets.', plySource, radioChannel)
-			addVoiceTargets(radioData, callData)
-		else
-			logger.info('[radio] %s has left radio %s', plySource, radioChannel)
-		end
-		radioData[plySource] = nil
-		if GetConvarInt("voice_syncPlayerNames", 0) == 1 then
-			radioNames[plySource] = nil
+	end
+
+	for member, talking in pairs(previous) do
+		if member ~= playerServerId and talking and not radioData[member] then
+			toggleVoice(member, callData[member], callData[member] and 'call' or 'radio')
 		end
 	end
+
+	if enabled then handleRadioAndCallInit() end
+	if radioPressed then
+		MumbleClearVoiceTargetPlayers(voiceTarget)
+		addVoiceTargets(enabled and getRadioTransmitTargets() or {}, callData)
+	end
+
+	updateRadioHud()
 end
 
-RegisterNetEvent('pma-voice:removePlayerFromRadio', removePlayerFromRadio)
-
-RegisterNetEvent('pma-voice:radioChangeRejected', function()
-	logger.info("The server rejected your radio change.")
-	radioChannel = 0
+RegisterNetEvent('pma-voice:syncRadioChannel', function(channel, members, names)
+	radioChannels[channel] = members and { members = members, names = names } or nil
+	refreshRadio()
 end)
 
---- function setRadioChannel
---- sets the local players current radio channel and updates the server
----@param channel number the channel to set the player to, or 0 to remove them.
+RegisterNetEvent('pma-voice:setTalkingOnRadio', function(member, talking, channel)
+	local data = radioChannels[channel]
+	if not data or data.members[member] == nil then return end
+	data.members[member] = talking
+	if channel == radioChannel then updateRadioHud() end
+	if not isRadioEnabled() then return end
+
+	local wasTalking = radioData[member]
+	local isTalking = false
+	for _, subscribed in pairs(radioChannels) do
+		if subscribed.members[member] then
+			isTalking = true
+			break
+		end
+	end
+	radioData[member] = isTalking
+	if member == playerServerId or wasTalking == isTalking then return end
+
+	local onCall = callData[member]
+	toggleVoice(member, isTalking or onCall, onCall and 'call' or 'radio')
+	playMicClicks(isTalking)
+end)
+
+RegisterNetEvent('pma-voice:radioChangeRejected', function()
+	logger.info('The server rejected your radio change.')
+end)
+
 function setRadioChannel(channel)
 	if GetConvarInt('voice_enableRadios', 1) ~= 1 then return end
-	type_check({ channel, "number" })
+	type_check({ channel, 'number' })
+	if radioPressed then ExecuteCommand('-radiotalk') end
 	TriggerServerEvent('pma-voice:setPlayerRadio', channel)
-	radioChannel = channel
 end
 
---- exports setRadioChannel
---- sets the local players current radio channel and updates the server
+exports('setRadioMembership', function(channel, join)
+	type_check({ channel, 'number' }, { join, 'boolean' })
+	TriggerServerEvent('pma-voice:setRadioMembership', channel, join)
+end)
+
 exports('setRadioChannel', setRadioChannel)
--- mumble-voip compatability
 exports('SetRadioChannel', setRadioChannel)
 
---- exports removePlayerFromRadio
---- sets the local players current radio channel and updates the server
 exports('removePlayerFromRadio', function()
 	setRadioChannel(0)
 end)
 
---- exports addPlayerToRadio
---- sets the local players current radio channel and updates the server
----@param _radio number the channel to set the player to, or 0 to remove them.
 exports('addPlayerToRadio', function(_radio)
 	local radio = tonumber(_radio)
 	if radio then
@@ -144,8 +126,6 @@ exports('addPlayerToRadio', function(_radio)
 	end
 end)
 
---- exports toggleRadioAnim
---- toggles whether the client should play radio anim or not, if the animation should be played or notvaliddance
 exports('toggleRadioAnim', function()
 	disableRadioAnim = not disableRadioAnim
 	TriggerEvent('pma-voice:toggleRadioAnim', disableRadioAnim)
@@ -155,17 +135,10 @@ exports("setDisableRadioAnim", function(shouldDisable)
 	disableRadioAnim = shouldDisable
 end)
 
--- exports disableRadioAnim
---- returns whether the client is undercover or not
 exports('getRadioAnimState', function()
 	return disableRadioAnim
 end)
 
---- check if the player is dead
---- seperating this so if people use different methods they can customize
---- it to their need as this will likely never be changed
---- but you can integrate the below state bag to your death resources.
---- setVoiceState('isDead', true or false, false)
 function isDead()
 	if LocalPlayer.state.isDead then
 		return true
@@ -193,13 +166,11 @@ RegisterCommand('+radiotalk', function()
 	if not radioPressed then
 		if radioChannel > 0 then
 			logger.info('[radio] Start broadcasting, update targets and notify server.')
-			addVoiceTargets(radioData, callData)
+			addVoiceTargets(getRadioTransmitTargets(), callData)
 			TriggerServerEvent('pma-voice:setTalkingOnRadio', true)
 			radioPressed = true
 			local shouldPlayAnimation = isRadioAnimEnabled()
 			playMicClicks(true)
-			-- localize here so in the off case someone changes this while its in use we
-			-- still remove our dictionary down below here
 			local dict = radioAnim.dict
 			local anim = radioAnim.anim
 			if shouldPlayAnimation then
@@ -244,7 +215,7 @@ RegisterCommand('+radiotalk', function()
 end, false)
 
 RegisterCommand('-radiotalk', function()
-	if radioChannel > 0 and radioPressed then
+	if radioPressed then
 		radioPressed = false
 		MumbleClearVoiceTargetPlayers(voiceTarget)
 		addVoiceTargets(callData)
@@ -272,29 +243,18 @@ end
 
 exports('setRadioTalkAnim', setRadioTalkAnim)
 
---- event syncRadio
---- syncs the players radio, only happens if the radio was set server side.
----@param _radioChannel number the radio channel to set the player to.
-function syncRadio(_radioChannel)
+RegisterNetEvent('pma-voice:clSetPlayerRadio', function(channel)
 	if GetConvarInt('voice_enableRadios', 1) ~= 1 then return end
-	logger.info('[radio] radio set serverside update to radio %s', radioChannel)
-	radioChannel = _radioChannel
-end
-RegisterNetEvent('pma-voice:clSetPlayerRadio', syncRadio)
+	if radioPressed and radioChannel ~= channel then ExecuteCommand('-radiotalk') end
+	radioChannel = channel
+	refreshRadio()
+end)
 
-
---- handles "radioEnabled" changing
----@param wasRadioEnabled boolean whether radio is enabled or not
-function handleRadioEnabledChanged(wasRadioEnabled)
-	if wasRadioEnabled then
-		syncRadioData(radioData, "")
-	else
-		removePlayerFromRadio(playerServerId)
-	end
+function handleRadioEnabledChanged()
+	if radioPressed and not isRadioEnabled() then ExecuteCommand('-radiotalk') end
+	refreshRadio()
 end
 
---- adds the bit to the disableRadio bits
----@param bit number the bit to add
 local function addRadioDisableBit(bit)
 	local curVal = LocalPlayer.state.disableRadio or 0
 	curVal = curVal | bit
@@ -302,8 +262,6 @@ local function addRadioDisableBit(bit)
 end
 exports("addRadioDisableBit", addRadioDisableBit)
 
---- removes the bit from disableRadio
----@param bit number the bit to remove
 local function removeRadioDisableBit(bit)
 	local curVal = LocalPlayer.state.disableRadio or 0
 	curVal = curVal & (~bit)

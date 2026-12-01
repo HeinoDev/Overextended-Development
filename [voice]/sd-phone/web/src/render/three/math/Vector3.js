@@ -2,14 +2,6 @@ import { _Math } from './Math.js';
 import { Matrix4 } from './Matrix4.js';
 import { Quaternion } from './Quaternion.js';
 
-/**
- * @author mrdoob / http://mrdoob.com/
- * @author kile / http://kile.stravaganza.org/
- * @author philogb / http://blog.thejit.org/
- * @author mikael emtinger / http://gomo.se/
- * @author egraether / http://egraether.com/
- * @author WestLangley / http://github.com/WestLangley
- */
 
 function Vector3( x, y, z ) {
 
@@ -295,14 +287,12 @@ Object.assign( Vector3.prototype, {
 		var x = this.x, y = this.y, z = this.z;
 		var qx = q.x, qy = q.y, qz = q.z, qw = q.w;
 
-		// calculate quat * vector
 
 		var ix = qw * x + qy * z - qz * y;
 		var iy = qw * y + qz * x - qx * z;
 		var iz = qw * z + qx * y - qy * x;
 		var iw = - qx * x - qy * y - qz * z;
 
-		// calculate result * inverse quat
 
 		this.x = ix * qw + iw * - qx + iy * - qz - iz * - qy;
 		this.y = iy * qw + iw * - qy + iz * - qx - ix * - qz;
@@ -332,8 +322,6 @@ Object.assign( Vector3.prototype, {
 
 	transformDirection: function ( m ) {
 
-		// input: THREE.Matrix4 affine matrix
-		// vector interpreted as a direction
 
 		var x = this.x, y = this.y, z = this.z;
 		var e = m.elements;
@@ -384,7 +372,6 @@ Object.assign( Vector3.prototype, {
 
 	clamp: function ( min, max ) {
 
-		// assumes min < max, componentwise
 
 		this.x = Math.max( min.x, Math.min( max.x, this.x ) );
 		this.y = Math.max( min.y, Math.min( max.y, this.y ) );
@@ -474,7 +461,11 @@ Object.assign( Vector3.prototype, {
 
 	},
 
-	// TODO lengthSquared?
+	lengthSquared: function () {
+
+		return this.lengthSq();
+
+	},
 
 	lengthSq: function () {
 
@@ -572,8 +563,6 @@ Object.assign( Vector3.prototype, {
 
 	reflect: function () {
 
-		// reflect incident vector off plane orthogonal to normal
-		// normal is assumed to have unit length
 
 		var v1 = new Vector3();
 
@@ -589,7 +578,6 @@ Object.assign( Vector3.prototype, {
 
 		var theta = this.dot( v ) / ( Math.sqrt( this.lengthSq() * v.lengthSq() ) );
 
-		// clamp, to handle numerical problems
 
 		return Math.acos( _Math.clamp( theta, - 1, 1 ) );
 

@@ -1,24 +1,3 @@
-# voice-ui
+# Voice UI
 
-## Project setup
-```
-yarn install
-```
-
-### Compiles and hot-reloads for development
-```
-yarn serve
-```
-
-### Compiles and minifies for production
-```
-yarn build
-```
-
-### Lints and fixes files
-```
-yarn lint
-```
-
-### Customize configuration
-See [Configuration Reference](https://cli.vuejs.org/config/).
+Run npm ci to install dependencies, npm run serve to preview, or npm run build to rebuild the FiveM UI.

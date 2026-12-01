@@ -75,8 +75,8 @@ RegisterNetEvent('runcode:runInBand', function(id, data)
 	end
 
 	SaveResourceFile(GetCurrentResourceName(), 'data.json', json.encode({
-		lastSnippet = data.code,
-		lastLang = data.lang or 'lua'
+		lastSnippet = type(data.editorCode) == 'string' and data.editorCode or data.code,
+		lastLang = data.editorLang == 'ts' and 'ts' or data.lang or 'lua'
 	}), -1)
 
 	handleRunCode(data, res)
@@ -162,7 +162,6 @@ SetHttpHandler(function(req, res)
 		return handlePost(req, res)
 	end
 
-	-- client shortcuts
 	if req.path == '/clients' then
 		local clientList = {}
 
@@ -177,12 +176,10 @@ SetHttpHandler(function(req, res)
 		return
 	end
 
-	-- should this be the index?
 	if req.path == '/' then
 		path = 'index.html'
 	end
 
-	-- remove any '..' from the path
 	path = path:gsub("%.%.", "")
 
 	return sendFile(res, path)

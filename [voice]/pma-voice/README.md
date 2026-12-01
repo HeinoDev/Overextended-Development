@@ -199,3 +199,10 @@ enum DisabledRadioStates {
 | Export                       | Description                                       | Parameter(s) |
 |------------------------------|---------------------------------------------------|------|
 | [getPlayersInRadioChannel](docs/server-getters/getPlayersInRadioChannel.md)     | Gets the current players in a radio channel       | int  |
+
+
+Set voice_showRadioMembers to 1 with setr to display the active radio channel's roster in the HUD. Set voice_syncPlayerNames to 1 to display names instead of server IDs.
+
+The client export setRadioMembership(channel, true) monitors an additional radio channel, and setRadioMembership(channel, false) stops monitoring it. setRadioChannel(channel) selects the transmit channel. Monitored channels still use the server's channel checks. getRadioMembers(channel) returns the channel's roster keyed by server ID, with talking and name fields.
+
+Set voice_whisperDistance, voice_normalDistance, or voice_shoutingDistance with setr to override the corresponding distance in hundredths of a game unit. For example, setr voice_whisperDistance 300 sets Whisper to 3.0.

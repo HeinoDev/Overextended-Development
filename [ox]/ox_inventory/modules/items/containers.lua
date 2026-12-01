@@ -11,32 +11,20 @@ local function arrayToSet(tbl)
 	return set
 end
 
----Registers items with itemName as containers (i.e. backpacks, wallets).
----@param itemName string
----@param properties ItemContainerProperties
----@todo Rework containers for flexibility, improved data structure; then export this method.
+local function normalizeFilter(filter, name)
+	if not filter then return end
+
+	local kind = table.type(filter)
+	if kind == 'array' then return arrayToSet(filter) end
+	if kind == 'hash' then return filter end
+	if kind == 'empty' then return {} end
+
+	TypeError(name, 'table', type(filter))
+end
+
 local function setContainerProperties(itemName, properties)
-	local blacklist, whitelist = properties.blacklist, properties.whitelist
-
-	if blacklist then
-		local tableType = table.type(blacklist)
-
-		if tableType == 'array' then
-			blacklist = arrayToSet(blacklist)
-		elseif tableType ~= 'hash' then
-			TypeError('blacklist', 'table', type(blacklist))
-		end
-	end
-
-	if whitelist then
-		local tableType = table.type(whitelist)
-
-		if tableType == 'array' then
-			whitelist = arrayToSet(whitelist)
-		elseif tableType ~= 'hash' then
-			TypeError('whitelist', 'table', type(whitelist))
-		end
-	end
+	local blacklist = normalizeFilter(properties.blacklist, 'blacklist')
+	local whitelist = normalizeFilter(properties.whitelist, 'whitelist')
 
 	containers[itemName] = {
 		size = { properties.slots, properties.maxWeight },

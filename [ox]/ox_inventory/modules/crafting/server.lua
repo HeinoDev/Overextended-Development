@@ -4,8 +4,6 @@ local CraftingBenches = {}
 local Items = require 'modules.items.server'
 local Inventory = require 'modules.inventory.server'
 
----@param id number | string
----@param data table
 local function createCraftingBench(id, data)
 	CraftingBenches[id] = {}
 	local recipes = data.items
@@ -45,18 +43,10 @@ end
 
 for id, data in pairs(lib.load('data.crafting') or {}) do createCraftingBench(data.name or id, data) end
 
----@param bench table
----@param index number
----@return table?
 local function getCraftingGroups(bench, index)
 	return (shared.target and bench.zones) and bench.zones[index].groups or bench.groups
 end
 
----falls back to player coords if zones and points are both nil
----@param source number
----@param bench table
----@param index number
----@return vector3
 local function getCraftingCoords(source, bench, index)
 	if not bench.zones and not bench.points then
 		return GetEntityCoords(GetPlayerPed(source))
@@ -80,9 +70,8 @@ lib.callback.register('ox_inventory:openCraftingBench', function(source, id, ind
 		if #(GetEntityCoords(GetPlayerPed(source)) - coords) > 10 then return end
 
 		if left.open and left.open ~= source then
-			local inv = Inventory(left.open) --[[@as OxInventory]]
+			local inv = Inventory(left.open)
 
-			-- Why would the player inventory open with an invalid target? Can't repro but whatever.
 			if inv?.player then
 				inv:closeInventory()
 			end
@@ -112,21 +101,21 @@ lib.callback.register('ox_inventory:craftItem', function(source, id, index, reci
 		local recipe = bench.items[recipeId]
 
 		if recipe then
-			local tbl, num = {}, 0
+			local tbl, slotsByName = {}, {}
 
-			for name in pairs(recipe.ingredients) do
-				num += 1
-				tbl[num] = name
+			for _, slot in pairs(left.items) do
+				local slots = slotsByName[slot.name]
+				if not slots then
+					slots = {}
+					slotsByName[slot.name] = slots
+				end
+				slots[#slots + 1] = slot
 			end
 
 			local craftedItem = Items(recipe.name)
 			local craftCount = (type(recipe.count) == 'number' and recipe.count) or (table.type(recipe.count) == 'array' and math.random(recipe.count[1], recipe.count[2])) or 1
 
-			-- Modified weight calculation
 			local newWeight = left.weight
-			local items = Inventory.Search(left, 'slots', tbl) or {}
-			---@todo new iterator or something to accept a map
-			-- First subtract weight of ingredients that will be removed
 			for name, needs in pairs(recipe.ingredients) do
 				if needs > 0 then
 					local item = Items(name)
@@ -136,31 +125,24 @@ lib.callback.register('ox_inventory:craftItem', function(source, id, index, reci
 				end
 			end
 
-			-- Add weight of crafted item
 			newWeight += (craftedItem.weight + (recipe.metadata?.weight or 0)) * craftCount
 
 			if newWeight > left.maxWeight then return false, 'cannot_carry' end
 
-			local items = Inventory.Search(left, 'slots', tbl) or {}
-			table.wipe(tbl)
-
 			for name, needs in pairs(recipe.ingredients) do
-				if needs == 0 then break end
+				local item = Items(name)
+				local slots = item and slotsByName[item.name]
 
-				local slots = items[name] or items
-
-                if #slots == 0 then return end
+				if not slots then return end
 
 				for i = 1, #slots do
 					local slot = slots[i]
+					slot.metadata = slot.metadata or {}
+					local durability = slot.metadata.durability
 
 					if needs == 0 then
-						if not slot.metadata.durability or slot.metadata.durability > 0 then
-							break
-						end
+						if not durability or durability > 0 then break end
 					elseif needs < 1 then
-						local item = Items(name)
-						local durability = slot.metadata.durability
 
 						if durability and durability >= needs * 100 then
 							if durability > 100 then
@@ -184,9 +166,7 @@ lib.callback.register('ox_inventory:craftItem', function(source, id, index, reci
 						needs -= slot.count
 					end
 
-					if needs == 0 then break end
-					-- Player does not have enough items (ui should prevent crafting if lacking items, so this shouldn't trigger)
-					if needs > 0 and i == #slots then return end
+					if i == #slots then return end
 				end
 			end
 
@@ -215,7 +195,7 @@ lib.callback.register('ox_inventory:craftItem', function(source, id, index, reci
 
 			if success then
 				for name, needs in pairs(recipe.ingredients) do
-					if Inventory.GetItemCount(left, name) < needs then hooks.success = false return end
+					if Inventory.GetItemCount(left, name) < (needs == 0 and 1 or needs) then hooks.success = false return end
 				end
 
 				for slot, count in pairs(tbl) do
@@ -241,7 +221,7 @@ lib.callback.register('ox_inventory:craftItem', function(source, id, index, reci
 								local ok, newItem = Inventory.SetSlot(left, item, 1, table.deepclone(invSlot.metadata), emptySlot)
 
 								if ok and newItem then
-                                    Items.UpdateDurability(left, newItem --[[@as SlotWithItem]], item, durability < 0 and 0 or durability)
+                                    Items.UpdateDurability(left, newItem, item, durability < 0 and 0 or durability)
 								end
 							end
 
@@ -259,7 +239,6 @@ lib.callback.register('ox_inventory:craftItem', function(source, id, index, reci
 						end
 					else
 						local removed = invSlot and Inventory.RemoveItem(left, invSlot.name, count, nil, slot)
-						-- Failed to remove item (inventory state unexpectedly changed?)
 						if not removed then hooks.success = false return end
 					end
 				end

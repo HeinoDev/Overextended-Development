@@ -1,11 +1,3 @@
----@todo separate module into smaller submodules to handle each framework
----starting to get bulky
-
----Checks whether the inventory player has a required group and rank
----@param inv table
----@param group string | table<string, number | number[]>
----@return string? groupName
----@return number? groupRank
 function server.hasGroup(inv, group)
 	if type(group) == 'table' then
 		for name, requiredRank in pairs(group) do
@@ -53,7 +45,7 @@ end
 local Inventory = require 'modules.inventory.server'
 
 function server.playerDropped(source)
-	local inv = Inventory(source) --[[@as OxInventory]]
+	local inv = Inventory(source)
 
 	if inv?.player then
 		inv:closeInventory()
