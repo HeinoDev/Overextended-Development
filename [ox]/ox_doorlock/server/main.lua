@@ -248,7 +248,7 @@ function DoesPlayerHaveItem(player, items, removeItem)
     end
 end
 
-local function isAuthorised(playerId, door, lockpick)
+local function isAuthorised(playerId, door, lockpick, state)
     if lockpick then
         local player = GetPlayer(playerId)
         return door.lockpick and (Config.CanPickUnlockedDoors or door.state == 1)
@@ -281,7 +281,7 @@ local function isAuthorised(playerId, door, lockpick)
         end
     end
 
-    if authorised ~= nil and door.passcode then
+    if authorised ~= nil and door.passcode and state == 0 then
         authorised = door.passcode == lib.callback.await('ox_doorlock:inputPassCode', playerId, door.id)
     end
 
@@ -324,7 +324,7 @@ local function setDoorState(id, state, lockpick, playerId)
     state = (state == 1 or state == 0) and state or (state and 1 or 0)
 
     if door then
-        local authorised = not playerId or isAuthorised(playerId, door, lockpick)
+        local authorised = not playerId or isAuthorised(playerId, door, lockpick, state)
         if playerId and (doors[id] ~= door or not isNearDoor(playerId, door)) then return false end
 
         if authorised then
@@ -332,8 +332,11 @@ local function setDoorState(id, state, lockpick, playerId)
             TriggerClientEvent('ox_doorlock:setState', -1, id, state, playerId)
 
             if door.autolock and state == 0 then
+                door.autolockGeneration = (door.autolockGeneration or 0) + 1
+                local generation = door.autolockGeneration
+
                 SetTimeout(door.autolock * 1000, function()
-                    if door.state ~= 1 then
+                    if door.autolockGeneration == generation and door.state ~= 1 then
                         door.state = 1
 
                         TriggerClientEvent('ox_doorlock:setState', -1, id, door.state)
