@@ -25,17 +25,22 @@ Vehicle.type = Vehicle.__name
 ---@param heading? number
 ---@param isNetworked? boolean client defaults to false; does nothing on the server.
 ---@param netMissionEntity? boolean client defaults to false; does nothing on the server.
+---@param vehicleType? VehicleType server only; without i the server uses CreateVehicle.
 ---@return Vehicle
+---@see CreateVehicleServerSetter
 ---@see CreateVehicle
-function Vehicle.create(model, x, y, z, heading, isNetworked, netMissionEntity)
+function Vehicle.create(model, x, y, z, heading, isNetworked, netMissionEntit, vehicleType)
     heading = heading or 0
     isNetworked = isServer or isNetworked or false
     netMissionEntity = isServer or netMissionEntity or false
     local hash = isServer and model or lib.requestModel(model)
-    local handle = CreateVehicle(hash, x, y, z, heading, isNetworked, netMissionEntity)
+    local handle
 
-    ---@todo Lazy vehicle type handling
-    ---CreateVehicleServerSetter(hash, type, x, y, z, heading)
+    if isServer and vehicleType then
+        handle = CreateVehicleServerSetter(hash, vehicleType, x, y, z, heading)
+    else
+        handle = CreateVehicle(hash, x, y, z, heading, isNetworked, netMissionEntity)
+    end
 
     if not isServer then SetModelAsNoLongerNeeded(hash) end
 
