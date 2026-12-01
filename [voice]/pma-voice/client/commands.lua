@@ -18,10 +18,9 @@ TriggerEvent('chat:addSuggestion', '/setvoiceintent', 'Sets the players voice in
 	},
 })
 
--- TODO: Better implementation of this?
 RegisterCommand('vol', function(_, args)
-	if not args[1] then return end
-	setVolume(tonumber(args[1]))
+    local volume = tonumber(args[1])
+    if not volume then return end
 end)
 TriggerEvent('chat:addSuggestion', '/vol', 'Sets the radio/phone volume', {
 	{ name = "volume", help = "A range between 1-100 on how loud you want them to be" },
