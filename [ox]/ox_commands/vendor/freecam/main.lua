@@ -6,7 +6,6 @@ local GetSmartControlNormal = GetSmartControlNormal
 local SETTINGS = _G.CONTROL_SETTINGS
 local CONTROLS = _G.CONTROL_MAPPING
 
--------------------------------------------------------------------------------
 local function GetSpeedMultiplier()
   local fastNormal = GetSmartControlNormal(CONTROLS.MOVE_FAST)
   local slowNormal = GetSmartControlNormal(CONTROLS.MOVE_SLOW)
@@ -22,97 +21,62 @@ local function GetSpeedMultiplier()
 end
 
 local function UpdateCamera()
-  if not IsFreecamActive() or IsPauseMenuActive() then
-    return
+  local vecX, vecY = GetFreecamMatrix()
+  local vecZ = vector3(0, 0, 1)
+
+  local pos = GetFreecamPosition()
+  local rot = GetFreecamRotation()
+
+  local speedMultiplier = GetSpeedMultiplier()
+
+  local lookX = GetSmartControlNormal(CONTROLS.LOOK_X)
+  local lookY = GetSmartControlNormal(CONTROLS.LOOK_Y)
+
+  local moveX = GetSmartControlNormal(CONTROLS.MOVE_X)
+  local moveY = GetSmartControlNormal(CONTROLS.MOVE_Y)
+  local moveZ = GetSmartControlNormal(CONTROLS.MOVE_Z)
+
+  local rotX = rot.x + (-lookY * SETTINGS.LOOK_SENSITIVITY_X)
+  local rotZ = rot.z + (-lookX * SETTINGS.LOOK_SENSITIVITY_Y)
+  local rotY = rot.y
+
+  pos = pos + (vecX * moveX * speedMultiplier)
+  pos = pos + (vecY * -moveY * speedMultiplier)
+  pos = pos + (vecZ * moveZ * speedMultiplier)
+
+  rot = vector3(rotX, rotY, rotZ)
+
+  if pos ~= GetFreecamPosition() then
+    SetFreecamPosition(pos)
   end
 
-  if not IsFreecamFrozen() then
-    local vecX, vecY = GetFreecamMatrix()
-    local vecZ = vector3(0, 0, 1)
-
-    local pos = GetFreecamPosition()
-    local rot = GetFreecamRotation()
-
-    -- Get speed multiplier for movement
-    local speedMultiplier = GetSpeedMultiplier()
-
-    -- Get rotation input
-    local lookX = GetSmartControlNormal(CONTROLS.LOOK_X)
-    local lookY = GetSmartControlNormal(CONTROLS.LOOK_Y)
-
-    -- Get position input
-    local moveX = GetSmartControlNormal(CONTROLS.MOVE_X)
-    local moveY = GetSmartControlNormal(CONTROLS.MOVE_Y)
-    local moveZ = GetSmartControlNormal(CONTROLS.MOVE_Z)
-
-    -- Calculate new rotation.
-    local rotX = rot.x + (-lookY * SETTINGS.LOOK_SENSITIVITY_X)
-    local rotZ = rot.z + (-lookX * SETTINGS.LOOK_SENSITIVITY_Y)
-    local rotY = rot.y
-
-    -- Adjust position relative to camera rotation.
-    pos = pos + (vecX * moveX * speedMultiplier)
-    pos = pos + (vecY * -moveY * speedMultiplier)
-    pos = pos + (vecZ * moveZ * speedMultiplier)
-
-    -- Adjust new rotation
-    rot = vector3(rotX, rotY, rotZ)
-
-    -- Update camera
-
-    if pos ~= GetFreecamPosition() then
-      SetFreecamPosition(pos)
-    end
-
-    SetFreecamRotation(rot)
-
-    return pos, rotZ
-  end
-
-  -- Trigger a tick event. Resources depending on the freecam position can
-  -- make use of this event.
-  -- TriggerEvent('freecam:onTick')
+  SetFreecamRotation(rot)
 end
 
--------------------------------------------------------------------------------
-function StartFreecamThread()
-  -- Camera/Pos updating thread
-  Citizen.CreateThread(function()
-    local ped = cache.ped
-    SetFreecamPosition(GetEntityCoords(ped))
-
-    local function updatePos(pos, rotZ)
-      -- Update ped
-      SetEntityCoords(ped, pos.x, pos.y, pos.z, true, false, false, false)
-
-      -- Update veh
-      local veh = cache.seat == -1 and cache.vehicle
-
-      if veh then
-        SetEntityCoords(veh, pos.x, pos.y, pos.z, true, false, false, false)
-      end
-
-      SetEntityHeading(ped, rotZ)
-    end
-
-    local frameCounter = 0
-    local loopPos, loopRotZ
+function StartFreecamThread(entity, ped)
+  CreateThread(function()
     while IsFreecamActive() do
-      loopPos, loopRotZ = UpdateCamera()
-      frameCounter += 1
-      if frameCounter > 100 then
-        frameCounter = 0
-        if loopPos then
-          updatePos(loopPos, loopRotZ)
+      if not IsPauseMenuActive() then
+        DisableAllControlActions(0)
+        EnableControlAction(0, 199, true)
+        EnableControlAction(0, 200, true)
+        EnableControlAction(0, 245, true)
+        EnableControlAction(0, 249, true)
+        if entity and (not DoesEntityExist(entity) or PlayerPedId() ~= ped
+            or entity ~= ped and GetPedInVehicleSeat(entity, -1) ~= ped) then
+          SetFreecamActive(false)
+          break
+        end
+        UpdateCamera()
+        if entity then
+          local coords = GetFreecamPosition()
+          SetEntityCoordsNoOffset(entity, coords.x, coords.y, coords.z, false, false, false)
+          SetEntityHeading(entity, GetFreecamRotation().z)
         end
       end
       Wait(0)
     end
-
-    -- One last time due to the optimization
-    updatePos(loopPos, loopRotZ)
   end)
-
   local function InstructionalButton(controlButton, text)
     ScaleformMovieMethodAddParamPlayerNameString(controlButton)
     BeginTextCommandScaleformString("STRING")
@@ -120,7 +84,6 @@ function StartFreecamThread()
     EndTextCommandScaleformString()
   end
 
-  --Scaleform drawing thread
   Citizen.CreateThread(function()
     local scaleform = RequestScaleformMovie("instructional_buttons")
     while not HasScaleformMovieLoaded(scaleform) do
@@ -182,9 +145,6 @@ function StartFreecamThread()
   end)
 end
 
---------------------------------------------------------------------------------
-
--- When the resource is stopped, make sure to return the camera to the player.
 AddEventHandler('onResourceStop', function(resourceName)
   if resourceName == GetCurrentResourceName() then
     SetFreecamActive(false)

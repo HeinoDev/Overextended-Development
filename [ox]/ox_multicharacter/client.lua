@@ -2,31 +2,31 @@ local characters = {}
 local selecting = false
 local busy = false
 local creating = false
-local sceneOrder = { 'observatory' }
-local spawnIndex = GetResourceKvpInt('spawnIndex') % #sceneOrder + 1
-local spawn
-local pendingSpawn
+local spawn = NewspaperScene.spawn
+local spawning = false
+local relogging = false
 local selectedSlot = 1
 local showCharacters
+local receivedSelection = false
 local function buildScene()
     local count = #characters
     if count < GetConvarInt('ox:characterSlots', 4) then count = count + 1 end
-    MulticharacterScene:Build(sceneOrder[spawnIndex], math.max(1, count), characters)
+    MulticharacterScene:Build(math.max(1, count), characters)
 end
 local function loadSpawn(coords)
     local ped = PlayerPedId()
     FreezeEntityPosition(ped, true)
-    RequestCollisionAtCoord(coords[1], coords[2], coords[3])
-    SetEntityCoordsNoOffset(ped, coords[1], coords[2], coords[3], false, false, false)
-    SetEntityHeading(ped, coords[4])
-    local interior = GetInteriorAtCoords(coords[1], coords[2], coords[3])
+    RequestCollisionAtCoord(coords.x, coords.y, coords.z)
+    SetEntityCoordsNoOffset(ped, coords.x, coords.y, coords.z, false, false, false)
+    SetEntityHeading(ped, coords.w)
+    local interior = GetInteriorAtCoords(coords.x, coords.y, coords.z)
     if interior ~= 0 then
         PinInteriorInMemory(interior)
         RefreshInterior(interior)
     end
     local deadline = GetGameTimer() + 10000
     while GetGameTimer() < deadline do
-        RequestCollisionAtCoord(coords[1], coords[2], coords[3])
+        RequestCollisionAtCoord(coords.x, coords.y, coords.z)
         if HasCollisionLoadedAroundEntity(ped) and (interior == 0 or IsInteriorReady(interior)) then break end
         Wait(0)
     end
@@ -40,12 +40,9 @@ local function focus(slot)
     if type(slot) ~= 'number' or slot % 1 ~= 0 then return false end
     local count = #characters + (#characters < GetConvarInt('ox:characterSlots', 4) and 1 or 0)
     if slot < 1 or slot > count then return false end
-    local definition = MulticharacterScene.slots[slot]
-    if not definition then return false end
+    if not MulticharacterScene.slots[slot] then return false end
     selectedSlot = slot
     MulticharacterScene:Focus(slot)
-    local coords = definition.ped
-    spawn = { coords.x, coords.y, coords.z, coords.w }
     return true
 end
 local function submit(data)
@@ -59,12 +56,8 @@ local function submit(data)
     SetPlayerModel(cache.playerId, model)
     SetPedDefaultComponentVariation(PlayerPedId())
     SetModelAsNoLongerNeeded(model)
-    loadSpawn(spawn)
     local ok, result = pcall(lib.callback.await, 'ox_multicharacter:select', false, data)
     busy = false
-    if ok and result then
-        SetResourceKvpInt('spawnIndex', spawnIndex)
-    end
     if not ok or not result then
         if not next(MulticharacterScene.cams) then
             buildScene()
@@ -124,55 +117,65 @@ RegisterNUICallback('play', function(data, cb)
         if character then submit(character.charId) else createCharacter() end
     end)
 end)
-AddEventHandler('ox_multicharacter:select', function(values)
+RegisterNetEvent('ox_multicharacter:relog', function()
+    if source ~= '' then relogging = true end
+end)
+local function startSelection(values)
+    receivedSelection = true
     characters = values or {}
     selecting = true
     busy = false
     creating = false
     selectedSlot = 1
-    pendingSpawn = nil
-    spawnIndex = GetResourceKvpInt('spawnIndex') % #sceneOrder + 1
-    local first = OxCharacterScenes[sceneOrder[spawnIndex]]
-    local coords = first.slots and first.slots[1].ped or vector4(-425.5, 1123.5, 325.9, 345.0)
-    loadSpawn({ coords.x, coords.y, coords.z, coords.w })
+    spawning = false
+    if relogging and not IsPlayerSwitchInProgress() then
+        DoScreenFadeIn(0)
+        SwitchToMultiFirstpart(PlayerPedId(), 0, 1)
+        Wait(5000)
+    end
+    loadSpawn(spawn)
+    if relogging and IsPlayerSwitchInProgress() then
+        SwitchToMultiSecondpart(PlayerPedId())
+        local deadline = GetGameTimer() + 15000
+        while IsPlayerSwitchInProgress() and GetGameTimer() < deadline do Wait(0) end
+        if IsPlayerSwitchInProgress() then StopPlayerSwitch() end
+    end
+    relogging = false
     buildScene()
     showCharacters()
     DoScreenFadeIn(200)
+end
+AddEventHandler('ox_multicharacter:select', startSelection)
+CreateThread(function()
+    local player = exports.ox_core:GetPlayer()
+    if not player or not player.userId or receivedSelection then return end
+    local ok, values = pcall(lib.callback.await, 'ox_multicharacter:resume', false)
+    if ok and values and not receivedSelection then startSelection(values) end
 end)
 RegisterNetEvent('ox:setActiveCharacter', function(character)
     if source == '' or not selecting then return end
     local x, y, z = tonumber(character.x), tonumber(character.y), tonumber(character.z)
-    local coords = x and y and z and { x, y, z, tonumber(character.heading) or 0.0 } or spawn
-    pendingSpawn = coords
+    local coords = not character.isNew and x and y and z and vector4(x, y, z, tonumber(character.heading) or 0.0) or spawn
+    spawning = true
     selecting = false
     hideCharacters()
     MulticharacterScene:Destroy()
     loadSpawn(coords)
-    CreateThread(function()
-        while pendingSpawn do
-            BusyspinnerOff()
-            DrawRect(0.5, 0.5, 1.0, 1.0, 0, 0, 0, 255)
-            Wait(0)
-        end
-    end)
-    DoScreenFadeIn(300)
+    BusyspinnerOff()
+    DoScreenFadeIn(200)
 end)
 AddEventHandler('ox:playerLoaded', function()
-    if not pendingSpawn then return end
-    DoScreenFadeOut(0)
+    if not spawning then return end
+    spawning = false
     BusyspinnerOff()
-    local coords = pendingSpawn
-    pendingSpawn = nil
-    loadSpawn(coords)
-    FreezeEntityPosition(PlayerPedId(), false)
-    ExecuteCommand('wakeup')
 end)
 AddEventHandler('onClientResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
     MulticharacterScene:Destroy()
-    if not selecting then return end
+    if creating then lib.closeInputDialog() end
+    if not selecting and not spawning then return end
     hideCharacters()
-    SetNuiFocus(false, false)
-    FreezeEntityPosition(cache.ped, false)
+    if relogging and IsPlayerSwitchInProgress() then StopPlayerSwitch() end
+    FreezeEntityPosition(PlayerPedId(), false)
     DoScreenFadeIn(0)
 end)

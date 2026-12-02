@@ -1,4 +1,48 @@
 local pending = {}
+local relogging = {}
+
+lib.callback.register('ox_multicharacter:resume', function(source)
+    local player = exports.ox_core:GetPlayer(source)
+    if not player or not player.userId or player.charId then return end
+
+    return exports.oxmysql:query_async(
+        'SELECT charId, firstName, lastName, gender FROM characters WHERE userId = ? AND deleted IS NULL LIMIT ?',
+        { player.userId, GetConvarInt('ox:characterSlots', 1) }
+    )
+end)
+
+RegisterCommand('relog', function(source)
+    if source == 0 or relogging[source] then return end
+    local player = exports.ox_core:GetPlayer(source)
+    local ped = GetPlayerPed(source)
+    if not player or not player.charId or ped == 0 then return end
+
+    local charId = player.charId
+    local coords = GetEntityCoords(ped)
+    local deadline = GetGameTimer() + 5000
+    local request = {}
+    relogging[source] = request
+    lib.notify(source, { type = 'inform', description = 'Du logger ud om 5 sekunder. Stå stille.' })
+
+    while GetGameTimer() < deadline do
+        Wait(100)
+        player = exports.ox_core:GetPlayer(source)
+        if relogging[source] ~= request then return end
+        if not player or player.charId ~= charId then
+            relogging[source] = nil
+            return
+        end
+        if GetPlayerPed(source) ~= ped or #(GetEntityCoords(ped) - coords) > 0.3 then
+            relogging[source] = nil
+            lib.notify(source, { type = 'error', description = 'Du bevægede dig. Udlogning annulleret.' })
+            return
+        end
+    end
+
+    relogging[source] = nil
+    TriggerClientEvent('ox_multicharacter:relog', source)
+    exports.ox_core:CallPlayer(source, 'logout', true)
+end, false)
 
 lib.callback.register('ox_multicharacter:select', function(source, data)
     if pending[source] then return false end
@@ -32,4 +76,7 @@ lib.callback.register('ox_multicharacter:select', function(source, data)
     return success and character ~= nil
 end)
 
-AddEventHandler('playerDropped', function() pending[source] = nil end)
+AddEventHandler('playerDropped', function()
+    pending[source] = nil
+    relogging[source] = nil
+end)

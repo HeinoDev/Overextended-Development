@@ -58,20 +58,19 @@
   });
 </script>
 
-<main id="selector" hidden={!visible} aria-label="Karaktervalg">
-  <header><span class="eyebrow">KARAKTERVALG</span><h1>Dine karakterer</h1><p>Vælg, hvem du vil spille som.</p></header>
+<main id="selector" hidden={!visible} aria-label="Dine karakterer">
+  <header><h1>Dine karakterer</h1><p>Vælg, hvem du vil spille som.</p></header>
   <section class="selection">
     <div id="characters" role="group" aria-label="Dine karakterer">
       {#each characters as character (character.slot)}
         <button type="button" class="card" class:empty={character.empty} data-slot={character.slot}
           aria-pressed={character.slot === selected} disabled={pending} onclick={() => select('focus', character.slot)}>
-          <span class="caption">{character.empty ? '+' : 'Karakter'}</span>
+          {#if character.empty}<span class="add-icon" aria-hidden="true">+</span>{/if}
           <strong>{character.name}</strong>
         </button>
       {/each}
     </div>
     <div class="actions">
-      <span id="selected-name">{current?.empty ? 'En ny begyndelse' : current?.name ?? ''}</span>
       <button id="play" type="button" disabled={pending || !current} onclick={() => select('play', selected)}>{current?.empty ? 'Opret karakter' : 'Spil'}</button>
     </div>
   </section>

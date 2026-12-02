@@ -2,9 +2,6 @@ lib.locale()
 
 local _registerCommand = RegisterCommand
 
----@param commandName string
----@param callback fun(source, args, raw)
----@param restricted boolean?
 function RegisterCommand(commandName, callback, restricted)
 	_registerCommand(commandName, function(_, args, raw)
         CreateThread(function()
@@ -56,48 +53,68 @@ RegisterCommand('goback', function()
     end
 end, true)
 
+local function waitForCollision(ped, x, y, z)
+    local deadline = GetGameTimer() + 3000
+    repeat
+        RequestCollisionAtCoord(x, y, z)
+        Wait(0)
+        if HasCollisionLoadedAroundEntity(ped) then return true end
+    until GetGameTimer() >= deadline
+    return false
+end
+
 RegisterCommand('tpm', function()
-	local marker = GetFirstBlipInfoId(8)
+    if IsPlayerSwitchInProgress() then return end
+    local marker = GetFirstBlipInfoId(8)
+    if marker == 0 then return end
 
-    if marker ~= 0 then
-        local coords = GetBlipInfoIdCoord(marker)
+    local coords = GetBlipInfoIdCoord(marker)
+    local x, y = coords.x, coords.y
+    local ped = cache.ped
+    local vehicle = cache.seat == -1 and cache.vehicle
+    local origin = GetEntityCoords(ped)
+    local z = GetHeightmapTopZForPosition(x, y)
+    local deadline = GetGameTimer() + 5000
 
-        DoScreenFadeOut(100)
-        Wait(100)
-
-        local vehicle = cache.seat == -1 and cache.vehicle
-        lastCoords = GetEntityCoords(cache.ped)
-
-        freezePlayer(true, vehicle)
-
-        local z = GetHeightmapBottomZForPosition(coords.x, coords.y)
-        local inc = Config.TeleportIncrement + 0.0
-
-        while z < 800.0 do
-            local found, groundZ = GetGroundZFor_3dCoord(coords.x, coords.y, z, true)
-            local int = GetInteriorAtCoords(coords.x, coords.y, z)
-
-            if found or int ~= 0 then
-                if int ~= 0 then
-                    local _, _, z = GetInteriorPosition(int)
-                    groundZ = z
-                end
-
-                teleport(vehicle, coords.x, coords.y, groundZ)
-                break
-            end
-
-            teleport(vehicle, coords.x, coords.y, z)
-            Wait(0)
-
-            z += inc
+    freezePlayer(true, vehicle)
+    SwitchToMultiFirstpart(ped, 0, 1)
+    SetFocusPosAndVel(x, y, z, 0.0, 0.0, 0.0)
+    local loading = NewLoadSceneStartSphere(x, y, z, 75.0, 0)
+    local groundZ
+    repeat
+        RequestCollisionAtCoord(x, y, z)
+        if not groundZ and (not loading or IsNewLoadSceneLoaded()) then
+            local found, height = GetGroundZFor_3dCoord(x, y, math.max(1000.0, z + 50.0), false)
+            if found then groundZ = height end
         end
+        Wait(0)
+    until GetGameTimer() >= deadline
 
-        SetGameplayCamRelativeHeading(0)
-        Wait(500)
-        freezePlayer(false, vehicle)
-        DoScreenFadeIn(750)
+    local arrived = false
+    if groundZ then
+        local landingZ = groundZ + 0.3
+        teleport(vehicle, x, y, landingZ)
+        arrived = waitForCollision(ped, x, y, landingZ)
     end
+    if loading then NewLoadSceneStop() end
+    ClearFocus()
+
+    if arrived then
+        lastCoords = origin
+    else
+        if groundZ then
+            teleport(vehicle, origin.x, origin.y, origin.z)
+            waitForCollision(ped, origin.x, origin.y, origin.z)
+        end
+        lib.notify({ type = 'error', description = 'Kunne ikke finde sikker grund ved markøren.' })
+    end
+
+    SwitchToMultiSecondpart(ped)
+    SetGameplayCamRelativeHeading(0)
+    deadline = GetGameTimer() + 15000
+    while IsPlayerSwitchInProgress() and GetGameTimer() < deadline do Wait(0) end
+    if IsPlayerSwitchInProgress() then StopPlayerSwitch() end
+    freezePlayer(false, vehicle)
 end, true)
 
 local function stringToCoords(input)
@@ -147,11 +164,13 @@ SetTimeout(1000, function()
     })
 end)
 
-local noClip = false
-
--- https://github.com/Deltanic/fivem-freecam/
--- https://github.com/tabarra/txAdmin/tree/master/scripts/menu/vendor/freecam
 RegisterCommand('noclip', function()
-    noClip = not noClip
-    SetFreecamActive(noClip)
+    if IsFreecamActive() then return SetFreecamActive(false) end
+    if not IsGameplayCamRendering() or cache.vehicle and cache.seat ~= -1 then return end
+    SetFreecamActive(true, cache.vehicle or PlayerPedId())
+end, true)
+
+RegisterCommand('freecam', function()
+    if not IsFreecamActive() and not IsGameplayCamRendering() then return end
+    SetFreecamActive(not IsFreecamActive())
 end, true)
