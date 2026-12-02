@@ -1,4 +1,11 @@
-WeatherTypes = { 'EXTRASUNNY', 'CLEAR', 'CLOUDS', 'OVERCAST', 'SMOG', 'FOGGY' }
+WeatherTypes = {
+    'EXTRASUNNY',
+    'CLEAR',
+    'CLOUDS',
+    'OVERCAST',
+    'SMOG',
+    'FOGGY',
+}
 
 function IsDryWeather(weather)
     for i = 1, #WeatherTypes do
