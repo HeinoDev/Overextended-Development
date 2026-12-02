@@ -59,7 +59,7 @@
 </script>
 
 <main id="selector" hidden={!visible} aria-label="Karaktervalg">
-  <header><span class="eyebrow">OX DEV</span><h1>Dine karakterer</h1><p>Vælg, hvem du vil spille som.</p></header>
+  <header><span class="eyebrow">KARAKTERVALG</span><h1>Dine karakterer</h1><p>Vælg, hvem du vil spille som.</p></header>
   <section class="selection">
     <div id="characters" role="group" aria-label="Dine karakterer">
       {#each characters as character (character.slot)}

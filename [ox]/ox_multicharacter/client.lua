@@ -2,7 +2,7 @@ local characters = {}
 local selecting = false
 local busy = false
 local creating = false
-local sceneOrder = { 'apartment', 'biker_club', 'hills', 'rooftop' }
+local sceneOrder = { 'observatory' }
 local spawnIndex = GetResourceKvpInt('spawnIndex') % #sceneOrder + 1
 local spawn
 local pendingSpawn
@@ -133,7 +133,7 @@ AddEventHandler('ox_multicharacter:select', function(values)
     pendingSpawn = nil
     spawnIndex = GetResourceKvpInt('spawnIndex') % #sceneOrder + 1
     local first = OxCharacterScenes[sceneOrder[spawnIndex]]
-    local coords = first.slots and first.slots[1].ped or vector4(-75.0, -818.5, 326.2, 180.0)
+    local coords = first.slots and first.slots[1].ped or vector4(-425.5, 1123.5, 325.9, 345.0)
     loadSpawn({ coords.x, coords.y, coords.z, coords.w })
     buildScene()
     showCharacters()
@@ -148,10 +148,19 @@ RegisterNetEvent('ox:setActiveCharacter', function(character)
     hideCharacters()
     MulticharacterScene:Destroy()
     loadSpawn(coords)
+    CreateThread(function()
+        while pendingSpawn do
+            BusyspinnerOff()
+            DrawRect(0.5, 0.5, 1.0, 1.0, 0, 0, 0, 255)
+            Wait(0)
+        end
+    end)
     DoScreenFadeIn(300)
 end)
 AddEventHandler('ox:playerLoaded', function()
     if not pendingSpawn then return end
+    DoScreenFadeOut(0)
+    BusyspinnerOff()
     local coords = pendingSpawn
     pendingSpawn = nil
     loadSpawn(coords)
