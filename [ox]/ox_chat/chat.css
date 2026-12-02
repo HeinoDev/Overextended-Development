@@ -18,7 +18,8 @@
   --ox-muted: #adb5bd;
   --ox-line: rgba(255, 255, 255, .12);
 }
-#app, #app *, .chat-input { font-family: Roboto, sans-serif; box-sizing: border-box; }
+#app, #app *, .chat-input, .chat-input * { font-family: Roboto, sans-serif; box-sizing: border-box; scrollbar-width: none; }
+#app::-webkit-scrollbar, #app ::-webkit-scrollbar, .chat-input::-webkit-scrollbar, .chat-input ::-webkit-scrollbar { display: none; }
 .chat-window {
   left: var(--ox-chat-left) !important;
   top: var(--ox-chat-top) !important;
@@ -27,8 +28,8 @@
   background: transparent !important;
   transition: opacity 180ms ease !important;
 }
-.chat-messages { margin: 0; padding: 2px; height: 100%; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5c5f66 transparent; }
-.chat-input textarea, .suggestions { scrollbar-width: thin; scrollbar-color: #5c5f66 transparent; }
+.chat-messages { margin: 0; padding: 2px; height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+
 .msg {
   margin: 0 0 6px; padding: 8px 12px; max-width: 100%; height: auto;
   border: 1px solid var(--ox-line); border-radius: 8px;
@@ -61,7 +62,7 @@
   white-space: pre-wrap; overflow-wrap: anywhere; text-overflow: clip; overflow-y: auto;
 }
 .suggestions {
-  width: 100%; max-height: min(240px, 30vh); overflow-y: auto;
+  width: 100%; max-height: min(240px, 30vh, calc(100vh - var(--ox-chat-top) - var(--ox-chat-height) - 180px)); overflow-y: auto; overscroll-behavior: contain;
   margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--ox-line);
   border-radius: 8px; background: var(--ox-surface); color: var(--ox-text);
   list-style: none; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere;
