@@ -28,7 +28,6 @@ local menuChanged
 local menuHistory = {}
 local nearbyZones
 
--- Toggle ox_target, instead of holding the hotkey
 local toggleHotkey = GetConvarInt('ox_target:toggleHotkey', 0) == 1
 local mouseButton = GetConvarInt('ox_target:leftClick', 1) == 1 and 24 or 25
 local debug = GetConvarInt('ox_target:debug', 0) == 1
@@ -231,12 +230,12 @@ local function startTargeting()
         if hasTarget and (zonesChanged or entityChanged and hasTarget > 1) then
             SendNuiMessage('{"event": "leftTarget"}')
 
-            if entityChanged then options:wipe() end
-
             if debug and lastEntity > 0 then SetEntityDrawOutline(lastEntity, false) end
 
             hasTarget = false
         end
+
+        if entityChanged then options:wipe() end
 
         if newOptions and entityModel and entityHit > 0 then
             options:set(entityHit, entityType, entityModel)
@@ -256,7 +255,10 @@ local function startTargeting()
 
             for i = 1, optionCount do
                 local option = v[i]
+                local label = option.label
                 local hide = shouldHide(option, dist, endCoords, entityHit, entityType, entityModel)
+
+                if option.label ~= label then newOptions = true end
 
                 if option.hide ~= hide then
                     option.hide = hide
@@ -290,7 +292,7 @@ local function startTargeting()
 
         if newOptions then
             if hasTarget == 1 and (totalOptions - hidden) > 1 then
-                hasTarget = true
+                hasTarget = 2
             end
 
             if hasTarget and hidden == totalOptions then
@@ -340,6 +342,9 @@ local function startTargeting()
     state.setNuiFocus(false)
     SendNuiMessage('{"event": "visible", "state": false}')
     table.wipe(currentTarget)
+    currentMenu = nil
+    menuChanged = false
+    table.wipe(menuHistory)
     options:wipe()
 
     if nearbyZones then table.wipe(nearbyZones) end

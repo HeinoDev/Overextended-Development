@@ -1,10 +1,4 @@
 {
-  "toggle_front_driver_door": "Toggle front driver door",
-  "toggle_front_passenger_door": "Toggle front passenger door",
-  "toggle_rear_driver_door": "Toggle rear driver door",
-  "toggle_rear_passenger_door": "Toggle rear passenger door",
-  "toggle_hood": "Toggle hood",
-  "toggle_trunk": "Toggle trunk",
   "debug_box": "(Debug) Box",
   "debug_sphere": "(Debug) Sphere",
   "debug_police_car": "Police car",
@@ -13,5 +7,13 @@
   "debug_object": "(Debug) Object",
   "debug_global": "(Debug) Global",
   "toggle_targeting": "Toggle targeting",
-  "go_back": "Go back"
+  "go_back": "Go back",
+  "front_driver_door": "front driver door",
+  "front_passenger_door": "front passenger door",
+  "rear_driver_door": "rear driver door",
+  "rear_passenger_door": "rear passenger door",
+  "hood": "hood",
+  "trunk": "trunk",
+  "open": "Open",
+  "close": "Close"
 }

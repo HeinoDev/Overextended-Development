@@ -5,6 +5,9 @@ local GetEntityBoneIndexByName = GetEntityBoneIndexByName
 local GetEntityBonePosition_2 = GetEntityBonePosition_2
 local GetVehicleDoorLockStatus = GetVehicleDoorLockStatus
 
+local vehicleOptions
+local doorLabels = { 'front_driver_door', 'front_passenger_door', 'rear_driver_door', 'rear_passenger_door', 'hood', 'trunk' }
+
 local bones = {
     [0] = 'dside_f',
     [1] = 'pside_f',
@@ -31,6 +34,8 @@ end
 ---@return boolean?
 local function canInteractWithDoor(entity, coords, door, useOffset)
     if not GetIsDoorValid(entity, door) or GetVehicleDoorLockStatus(entity) > 1 or IsVehicleDoorDamaged(entity, door) or cache.vehicle then return end
+
+    vehicleOptions[door + 1].label = locale(GetVehicleDoorAngleRatio(entity, door) > 0.0 and 'close' or 'open') .. ' ' .. locale(doorLabels[door + 1])
 
     if useOffset then return true end
 
@@ -61,11 +66,11 @@ RegisterNetEvent('ox_target:toggleEntityDoor', function(netId, door)
     toggleDoor(entity, door)
 end)
 
-api.addGlobalVehicle({
+vehicleOptions = {
     {
         name = 'ox_target:driverF',
         icon = 'fa-solid fa-car-side',
-        label = locale('toggle_front_driver_door'),
+        label = locale('open') .. ' ' .. locale('front_driver_door'),
         bones = { 'door_dside_f', 'seat_dside_f' },
         distance = 2,
         canInteract = function(entity, distance, coords, name)
@@ -78,7 +83,7 @@ api.addGlobalVehicle({
     {
         name = 'ox_target:passengerF',
         icon = 'fa-solid fa-car-side',
-        label = locale('toggle_front_passenger_door'),
+        label = locale('open') .. ' ' .. locale('front_passenger_door'),
         bones = { 'door_pside_f', 'seat_pside_f' },
         distance = 2,
         canInteract = function(entity, distance, coords, name)
@@ -91,7 +96,7 @@ api.addGlobalVehicle({
     {
         name = 'ox_target:driverR',
         icon = 'fa-solid fa-car-side',
-        label = locale('toggle_rear_driver_door'),
+        label = locale('open') .. ' ' .. locale('rear_driver_door'),
         bones = { 'door_dside_r', 'seat_dside_r' },
         distance = 2,
         canInteract = function(entity, distance, coords)
@@ -104,7 +109,7 @@ api.addGlobalVehicle({
     {
         name = 'ox_target:passengerR',
         icon = 'fa-solid fa-car-side',
-        label = locale('toggle_rear_passenger_door'),
+        label = locale('open') .. ' ' .. locale('rear_passenger_door'),
         bones = { 'door_pside_r', 'seat_pside_r' },
         distance = 2,
         canInteract = function(entity, distance, coords)
@@ -117,7 +122,7 @@ api.addGlobalVehicle({
     {
         name = 'ox_target:bonnet',
         icon = 'fa-solid fa-car',
-        label = locale('toggle_hood'),
+        label = locale('open') .. ' ' .. locale('hood'),
         offset = vec3(0.5, 1, 0.5),
         distance = 2,
         canInteract = function(entity, distance, coords)
@@ -130,7 +135,7 @@ api.addGlobalVehicle({
     {
         name = 'ox_target:trunk',
         icon = 'fa-solid fa-car-rear',
-        label = locale('toggle_trunk'),
+        label = locale('open') .. ' ' .. locale('trunk'),
         offset = vec3(0.5, 0, 0.5),
         distance = 2,
         canInteract = function(entity, distance, coords, name)
@@ -140,4 +145,6 @@ api.addGlobalVehicle({
             onSelectDoor(data, 5)
         end
     }
-})
+}
+
+api.addGlobalVehicle(vehicleOptions)
