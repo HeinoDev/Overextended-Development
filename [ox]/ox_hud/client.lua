@@ -5,7 +5,9 @@ local useMph = (savedUnit or GetConvar('ox_hud:speedUnit', 'kmh')) == 'mph'
 local state = LocalPlayer.state
 local statuses = {}
 local previous = {}
+---@type table | false
 local navigation = false
+---@type string | false
 local navigationJson = false
 local compass = false
 local clock = GetResourceKvpInt('clockOff') ~= 1

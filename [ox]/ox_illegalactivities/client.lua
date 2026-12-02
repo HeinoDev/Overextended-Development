@@ -61,6 +61,7 @@ local function perform(action, index)
     busy = true
     local token = lib.callback.await('ox_illegalactivities:begin', false, action, index)
     if not token then busy = false notify('Du kan ikke gøre det her lige nu.', false) return end
+    ---@type boolean?
     local success = false
     local vehicle = job.netId and NetToVeh(job.netId)
     if action == 'part' and vehicle and DoesEntityExist(vehicle) then

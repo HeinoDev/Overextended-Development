@@ -294,7 +294,7 @@ local function doorScore(distance, dx, dy, forwardX, forwardY, maxDistance)
     return facing - distance * 0.15
 end
 
-local promptVisible, promptX, promptY, promptState, promptSent = false
+local promptVisible, promptX, promptY, promptState, promptSent = false, nil, nil, nil, nil
 
 local function drawDoorPrompt(door, now)
     local visible, x, y

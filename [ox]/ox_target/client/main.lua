@@ -262,6 +262,7 @@ local function startTargeting()
 
             for i = 1, optionCount do
                 local option = v[i]
+                ---@cast option OxTargetOption
                 local label = option.label
                 local hide = shouldHide(option, dist, endCoords, entityHit, entityType, entityModel)
 

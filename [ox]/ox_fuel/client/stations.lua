@@ -1,7 +1,7 @@
 local config = require 'config'
 local state = require 'client.state'
 local utils = require 'client.utils'
-local stations = lib.load 'data.stations'
+local stations = loadfile('data.stations')()
 
 if config.showBlips == 2 then
     for station in pairs(stations) do utils.createBlip(station) end

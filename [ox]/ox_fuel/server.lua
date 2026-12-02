@@ -43,7 +43,7 @@ exports('setPaymentMethod', function(fn)
 end)
 
 local sessions = {}
-local stations = lib.load 'data.stations'
+local stations = loadfile('data.stations')()
 
 local function validNumber(value)
     return type(value) == 'number' and value == value and value ~= math.huge and value ~= -math.huge

@@ -264,6 +264,7 @@ local function isAuthorised(playerId, door, lockpick, state)
     end
 
     local player = GetPlayer(playerId)
+    ---@type boolean | string | nil
     local authorised = door.passcode or false
 
     if player then

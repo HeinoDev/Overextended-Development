@@ -76,7 +76,7 @@ RegisterCommand('testtackle', function(_, args)
         return
     end
     if mode ~= 'solo' and mode ~= 'npc' then
-        lib.notify({ description = '/testtackle [solo|npc|clear]', type = 'inform' })
+        lib.notify({ description = '/testtackle [solo|npc|clear]', type = 'info' })
         return
     end
     if isTackling then return end

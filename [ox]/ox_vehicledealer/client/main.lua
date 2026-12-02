@@ -29,7 +29,7 @@ end
 CreateThread(function()
     while true do
         Wait(0)
-        local closeDist, closeVehicle = 7.5
+        local closeDist, closeVehicle = 7.5, nil
         local pedPos = GetEntityCoords(cache.ped)
         for k, v in pairs(DisplayedVehicles) do
             if NetworkDoesEntityExistWithNetworkId(v.netid) then

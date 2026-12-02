@@ -22,7 +22,7 @@ RegisterCommand('relog', function(source)
     local deadline = GetGameTimer() + 5000
     local request = {}
     relogging[source] = request
-    lib.notify(source, { type = 'inform', description = 'Du logger ud om 5 sekunder. Stå stille.' })
+    lib.notify(source, { type = 'info', description = 'Du logger ud om 5 sekunder. Stå stille.' })
 
     while GetGameTimer() < deadline do
         Wait(100)
@@ -59,7 +59,7 @@ lib.callback.register('ox_multicharacter:select', function(source, data)
         local year, month, day = data.date:match('^(%d%d%d%d)%-(%d%d)%-(%d%d)$')
         year, month, day = tonumber(year), tonumber(month), tonumber(day)
         local currentYear = tonumber(os.date('%Y'))
-        if not year or year < 1900 or year > currentYear or month < 1 or month > 12 or day < 1 then return false end
+        if not year or not month or not day or year < 1900 or year > currentYear or month < 1 or month > 12 or day < 1 then return false end
         local leap = year % 4 == 0 and (year % 100 ~= 0 or year % 400 == 0)
         local days = { 31, leap and 29 or 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
         if day > days[month] or data.date > os.date('%Y-%m-%d') then return false end
