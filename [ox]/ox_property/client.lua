@@ -8,6 +8,7 @@ local function notify(message, success)
 end
 local function access(property)
     local player = Ox.GetPlayer()
+    if not player or not player.charId then return false end
     return PropertyAccess(property, player.charId, property.group and player.getGroup(property.group))
 end
 exports('registerComponentAction', function(kind, callback, permissions)
@@ -21,7 +22,8 @@ exports('getPropertyData', function(id, index)
         id, index = current.property, current.componentId
     end
     local property = properties[id]
-    return property and (index and property.components[index] or property)
+    if not property or not index then return property end
+    return property.components and property.components[index]
 end)
 exports('isPermitted', function()
     return current and properties[current.property] and access(properties[current.property]) or 2

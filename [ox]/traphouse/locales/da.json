@@ -1,0 +1,44 @@
+Here is the Danish (`da-DK`) locale file:
+
+json
+
+```json
+{
+  "error": {
+    "failed_hack": "Du mislykkedes!",
+    "missing_required_item": "Du mangler noget.",
+    "cooldown_active": "Dette er allerede blevet gjort for nylig.",
+    "not_enough_cops": "Du kan ikke gøre dette lige nu.",
+    "failed_interaction": "Interaktionen mislykkedes!"
+  },
+  "success": {},
+  "prints": {
+    "cooldown_started": "Traphouse: Nedkøling startet",
+    "cooldown_finished": "Traphouse: Nedkøling afsluttet"
+  },
+  "target": {
+    "loot_body": "Gennemsøg lig",
+    "unlock_front_door": "Lås hoveddøren op"
+  },
+  "progress": {
+    "lockpicking": "Afprøver alle nøgler..",
+    "collecting": "Samler..",
+    "cracking_vault": "Bryder pengeskabet op.."
+  },
+  "objects": {
+    "grab_money": "Tag penge",
+    "grab_package": "Tag pakke",
+    "grab_weapon": "Tag våben",
+    "grab_coke_baggy": "Tag pose med coke",
+    "crack_open_vault": "Åbn pengeskab",
+    "grab_document": "Tag mappe",
+    "grab_coke_brick": "Tag kokainblok",
+    "grab_cash": "Tag kontanter",
+    "grab_statue": "Tag statue",
+    "grab_gold": "Tag guld",
+    "grab_gold_bar": "Tag guldbarrer",
+    "grab_watch": "Tag ur",
+    "grab_bat": "Tag baseballbat"
+  }
+}
+```

@@ -115,14 +115,16 @@ function CloseUi(_, cb)
         cb(1)
     end
 
+    if not DisplayVehicle.origin then return end
     SetNuiFocus(false, false)
     SetNuiFocusKeepInput(false)
+    SendNUIMessage({ action = 'setVisible', data = { visible = false } })
 
     if DisplayVehicle.entity then
         SetModelAsNoLongerNeeded(GetEntityModel(DisplayVehicle.entity))
         SetVehicleAsNoLongerNeeded(DisplayVehicle.entity)
         DeleteEntity(DisplayVehicle.entity)
-        SetEntityCoordsNoOffset(cache.ped, cache.coords.x, cache.coords.y, cache.coords.z, true, false, false)
+        SetEntityCoordsNoOffset(cache.ped, DisplayVehicle.origin.x, DisplayVehicle.origin.y, DisplayVehicle.origin.z, true, false, false)
     end
 
     table.wipe(DisplayVehicle)

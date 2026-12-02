@@ -22,14 +22,27 @@ function changeBackground() {
   };
   preload.src = url;
 }
+const progressBar = document.querySelector('#progress');
+const percentage = document.querySelector('#percentage');
+const status = document.querySelector('#status');
+let startingGame = false;
+
 window.addEventListener('message', ({ data }) => {
-  if (data.eventName === 'loadProgress') {
+  if (!data) return;
+  if (data.eventName === 'loadProgress' && !startingGame) {
     const progress = Math.max(0, Math.min(1, Number(data.loadFraction) || 0));
-    document.querySelector('#progress').value = progress;
-    document.querySelector('#percentage').textContent = Math.round(progress * 100) + '%';
-    document.querySelector('#status').textContent = progress >= 1 ? 'Starter udviklingsserver' : 'Indlæser ressourcer';
+    progressBar.value = progress;
+    percentage.textContent = Math.round(progress * 100) + '%';
+    status.textContent = 'Indlæser ressourcer';
   }
-  if (data.fullyLoaded) { document.body.classList.add('finished'); }
+  if (data.eventName === 'startInitFunction' || (data.eventName === 'loadProgress' && data.loadFraction >= 1)) {
+    startingGame = true;
+    progressBar.removeAttribute('value');
+    percentage.hidden = true;
+    status.textContent = 'Starter spillet';
+  }
+  if (data.fullyLoaded) document.body.classList.add('finished');
 });
+
 changeBackground();
 setInterval(changeBackground, BACKGROUND_CHANGE_INTERVAL);

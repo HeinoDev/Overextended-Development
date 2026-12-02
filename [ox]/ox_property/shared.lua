@@ -3,7 +3,17 @@ function PropertyVector(point)
 end
 
 function PropertyNear(coords, component, extra)
-    local points = component.points or { component.point or component.sphere or component.box }
+    extra = extra or 0
+    if component.box then
+        local box, size = component.box, component.size or vec3(4, 4, 4)
+        local angle = math.rad(component.rotation or 0)
+        local x, y = coords.x - box.x, coords.y - box.y
+        local cosine, sine = math.cos(angle), math.sin(angle)
+        return math.abs(x * cosine + y * sine) <= size.x / 2 + extra
+            and math.abs(y * cosine - x * sine) <= size.y / 2 + extra
+            and math.abs(coords.z - box.z) <= size.z / 2 + extra
+    end
+    local points = component.points or { component.point or component.sphere }
     if #points >= 3 then
         local within = false
         local previous = points[#points]
@@ -16,16 +26,12 @@ function PropertyNear(coords, component, extra)
             end
             previous = point
         end
-        if within and math.abs(coords.z - (points[1].z or coords.z)) <= (component.thickness or 4) + (extra or 0) then
+        if within and math.abs(coords.z - (points[1].z or coords.z)) <= (component.thickness or 4) + extra then
             return true
         end
     end
     for _, point in pairs(points) do
-        local radius = component.radius or 2.5
-        if component.box and component.size then
-            radius = math.max(component.size.x, component.size.y) / 2
-        end
-        if #(coords - PropertyVector(point)) <= radius + (extra or 0) then
+        if #(coords - PropertyVector(point)) <= (component.radius or 2.5) + extra then
             return true
         end
     end

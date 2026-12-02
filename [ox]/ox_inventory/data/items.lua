@@ -1725,4 +1725,22 @@ return {
 		label = 'Scrap Metal',
 		weight = 80,
 	},
+
+	['gang-keychain'] = {
+		label = 'Gang Keychain',
+		weight = 50,
+		client = { image = 'nui://traphouse/images/gang-keychain.png' }
+	},
+	['safecracker'] = {
+		label = 'Safecracker',
+		weight = 1000,
+		client = { image = 'nui://traphouse/images/safecracker.png' }
+	},
+	['coke_brick'] = { label = 'Cocaine Brick', weight = 1000 },
+	['cokebaggy'] = { label = 'Bag of Cocaine', weight = 20 },
+	['yachtcodes'] = { label = 'Yacht Codes', weight = 50 },
+	['statue_box'] = { label = 'Boxed Statue', weight = 1000 },
+	['goldbar'] = { label = 'Gold Bar', weight = 1000 },
+	['rolex'] = { label = 'Luxury Watch', weight = 100 },
+	['revivekit'] = { label = 'Revive Kit', weight = 500 },
 }

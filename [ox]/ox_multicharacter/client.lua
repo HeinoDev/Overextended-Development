@@ -133,7 +133,8 @@ local function startSelection(values)
         SwitchToMultiFirstpart(PlayerPedId(), 0, 1)
         Wait(5000)
     end
-    loadSpawn(spawn)
+    SetFocusPosAndVel(spawn.x, spawn.y, spawn.z, 0.0, 0.0, 0.0)
+    RequestCollisionAtCoord(spawn.x, spawn.y, spawn.z)
     if relogging and IsPlayerSwitchInProgress() then
         SwitchToMultiSecondpart(PlayerPedId())
         local deadline = GetGameTimer() + 15000
@@ -142,6 +143,9 @@ local function startSelection(values)
     end
     relogging = false
     buildScene()
+    ShutdownLoadingScreen()
+    ShutdownLoadingScreenNui()
+    BusyspinnerOff()
     showCharacters()
     DoScreenFadeIn(200)
 end
@@ -176,6 +180,6 @@ AddEventHandler('onClientResourceStop', function(resource)
     if not selecting and not spawning then return end
     hideCharacters()
     if relogging and IsPlayerSwitchInProgress() then StopPlayerSwitch() end
-    FreezeEntityPosition(PlayerPedId(), false)
+    if spawning then FreezeEntityPosition(PlayerPedId(), false) end
     DoScreenFadeIn(0)
 end)

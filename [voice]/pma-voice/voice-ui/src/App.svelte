@@ -1,8 +1,7 @@
 <script>
 	let voice = $state({
 		uiEnabled: true,
-		voiceModes: [],
-		voiceMode: 0,
+
 		radioChannel: 0,
 		radioEnabled: true,
 		radioMembers: [],
@@ -14,13 +13,10 @@
 	let audioOff;
 
 	function receive({ data }) {
-		for (const key of ['uiEnabled', 'voiceMode', 'radioChannel', 'radioEnabled', 'radioMembers', 'callInfo', 'usingRadio']) {
+		for (const key of ['uiEnabled', 'radioChannel', 'radioEnabled', 'radioMembers', 'callInfo', 'usingRadio']) {
 			if (data[key] !== undefined) voice[key] = data[key];
 		}
 
-		if (data.voiceModes !== undefined) {
-			voice.voiceModes = [...JSON.parse(data.voiceModes), [0, 'Custom']];
-		}
 		if (data.talking !== undefined && !voice.usingRadio) voice.talking = data.talking;
 
 		if (!voice.radioEnabled || voice.radioChannel === 0) return;
@@ -47,9 +43,6 @@
 			{#each voice.radioMembers as member (member.id)}
 				<p class:talking={member.talking}>{member.name}</p>
 			{/each}
-		{/if}
-		{#if voice.voiceModes[voice.voiceMode]}
-			<p class:talking={voice.talking}>{voice.voiceModes[voice.voiceMode][0]} [Range]</p>
 		{/if}
 	</div>
 {/if}

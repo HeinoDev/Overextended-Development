@@ -1,4 +1,4 @@
-local function import(player, property, restrictions, data)
+local function import(player, restrictions, data)
     if type(data.model) ~= 'string' then return false, 'model_not_found' end
     local vehicleData = VehicleData[data.model]
     if not vehicleData then
@@ -23,7 +23,7 @@ local function import(player, property, restrictions, data)
         properties = {
             color1 = data.color1,
             color2 = data.color2,
-            modLivery = data.livery,
+            livery = data.livery,
             modRoofLivery = data.roofLivery,
             dirtLevel = 0.0
         },
@@ -56,10 +56,10 @@ RegisterDealerCallback('ox_vehicledealer:import', function(source, action, data)
     end
 
     local player = Ox.GetPlayer(source)
-    local property = exports.ox_property:getPropertyData(data.property)
-    local component = property.components[data.componentId]
+    local component = exports.ox_property:getPropertyData(data.property, data.componentId)
+    if not player or not component or not component.restrictions then return false, 'component_mismatch' end
     if action == 'import' then
-        return import(player, property, component.restrictions, data)
+        return import(player, component.restrictions, data)
     end
 
     return false, 'invalid_action'

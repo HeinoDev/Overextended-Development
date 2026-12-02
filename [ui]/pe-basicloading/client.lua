@@ -4,11 +4,13 @@ local disableManualShutdown = GetConvarInt('pe-basicloading:disableAutoShutdown'
 local function shutdownHandler()
     if firstSpawn then return end
     firstSpawn = true
-    ShutdownLoadingScreenNui(true)
+    ShutdownLoadingScreen()
+    ShutdownLoadingScreenNui()
+    BusyspinnerOff()
 end
 
 if not disableManualShutdown then
-  AddEventHandler('playerSpawned', shutdownHandler)
+    AddEventHandler('playerSpawned', shutdownHandler)
 end
 
 exports('shutdown', shutdownHandler)
