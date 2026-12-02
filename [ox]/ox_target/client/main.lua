@@ -27,6 +27,7 @@ local currentMenu
 local menuChanged
 local menuHistory = {}
 local nearbyZones
+local targetingSession = 0
 
 local toggleHotkey = GetConvarInt('ox_target:toggleHotkey', 0) == 1
 local mouseButton = GetConvarInt('ox_target:leftClick', 1) == 1 and 24 or 25
@@ -125,6 +126,8 @@ end
 local function startTargeting()
     if state.isDisabled() or state.isActive() or IsNuiFocused() or IsPauseMenuActive() then return end
 
+    targetingSession += 1
+    local session = targetingSession
     state.setActive(true)
 
     local flag = 511
@@ -135,7 +138,7 @@ local function startTargeting()
         local dict, texture = utils.getTexture()
         local lastCoords
 
-        while state.isActive() do
+        while state.isActive() and targetingSession == session do
             lastCoords = endCoords == vec0 and lastCoords or endCoords or vec0
 
             if debug then
@@ -169,7 +172,7 @@ local function startTargeting()
         SetStreamedTextureDictAsNoLongerNeeded(dict)
     end)
 
-    while state.isActive() do
+    while state.isActive() and targetingSession == session do
         if not state.isNuiFocused() and lib.progressActive() then
             state.setActive(false)
             break
@@ -177,6 +180,8 @@ local function startTargeting()
 
         local playerCoords = GetEntityCoords(cache.ped)
         hit, entityHit, endCoords = lib.raycast.fromCamera(flag, 4, 20)
+        if targetingSession ~= session then return end
+        if not state.isActive() then break end
         distance = #(playerCoords - endCoords)
 
         if entityHit ~= 0 and entityHit ~= lastEntity then
@@ -187,6 +192,8 @@ local function startTargeting()
         if entityType == 0 then
             local _flag = flag == 511 and 26 or 511
             local _hit, _entityHit, _endCoords = lib.raycast.fromCamera(_flag, 4, 20)
+            if targetingSession ~= session then return end
+            if not state.isActive() then break end
             local _distance = #(playerCoords - _endCoords)
 
             if _distance < distance then
@@ -296,10 +303,8 @@ local function startTargeting()
             end
 
             if hasTarget and hidden == totalOptions then
-                if hasTarget and hasTarget ~= 1 then
-                    hasTarget = false
-                    SendNuiMessage('{"event": "leftTarget"}')
-                end
+                hasTarget = false
+                SendNuiMessage('{"event": "leftTarget"}')
             elseif menuChanged or hasTarget ~= 1 and hidden ~= totalOptions then
                 hasTarget = options.size
 
@@ -334,6 +339,8 @@ local function startTargeting()
 
         Wait(hit and 50 or 100)
     end
+
+    if targetingSession ~= session then return end
 
     if lastEntity and debug then
         SetEntityDrawOutline(lastEntity, false)

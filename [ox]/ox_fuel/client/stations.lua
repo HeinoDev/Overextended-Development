@@ -4,17 +4,35 @@ local utils = require 'client.utils'
 local stations = lib.load 'data.stations'
 
 if config.showBlips == 2 then
-	for station in pairs(stations) do utils.createBlip(station) end
+    for station in pairs(stations) do utils.createBlip(station) end
+elseif config.showBlips == 1 then
+    CreateThread(function()
+        local nearest, blip
+
+        while true do
+            local coords = GetEntityCoords(cache.ped)
+            local closest, distance
+
+            for station in pairs(stations) do
+                local currentDistance = #(coords - station)
+
+                if not distance or currentDistance < distance then
+                    closest, distance = station, currentDistance
+                end
+            end
+
+            if closest ~= nearest then
+                if blip then RemoveBlip(blip) end
+                nearest = closest
+                blip = closest and utils.createBlip(closest)
+            end
+
+            Wait(7500)
+        end
+    end)
 end
 
-if config.ox_target and config.showBlips ~= 1 then return end
-
----@param point CPoint
-local function onEnterStation(point)
-	if config.showBlips == 1 and not point.blip then
-		point.blip = utils.createBlip(point.coords)
-	end
-end
+if config.ox_target then return end
 
 ---@param point CPoint
 local function nearbyStation(point)
@@ -32,12 +50,12 @@ local function nearbyStation(point)
 
 			repeat
 				local playerCoords = GetEntityCoords(cache.ped)
-				pumpDistance = #(GetEntityCoords(cache.ped) - pump)
+				pumpDistance = #(playerCoords - pump)
 
 				if cache.vehicle then
 					DisplayHelpTextThisFrame('fuelLeaveVehicleText', false)
 				elseif not state.isFueling then
-					local vehicleInRange = state.lastVehicle ~= 0 and
+					local vehicleInRange = state.lastVehicle and DoesEntityExist(state.lastVehicle) and
 						#(GetEntityCoords(state.lastVehicle) - playerCoords) <= 3
 
 					if vehicleInRange then
@@ -57,19 +75,10 @@ local function nearbyStation(point)
 	end
 end
 
----@param point CPoint
-local function onExitStation(point)
-	if point.blip then
-		point.blip = RemoveBlip(point.blip)
-	end
-end
-
 for station, pumps in pairs(stations) do
 	lib.points.new({
 		coords = station,
 		distance = 60,
-		onEnter = onEnterStation,
-		onExit = onExitStation,
 		nearby = nearbyStation,
 		pumps = pumps,
 	})

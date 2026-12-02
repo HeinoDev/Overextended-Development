@@ -25,7 +25,8 @@ local function startDrivingVehicle()
 
 	if not vehState.fuel then
 		TriggerServerEvent('ox_fuel:setFuel', GetVehicleFuelLevel(vehicle))
-		while not vehState.fuel do Wait(0) end
+		while not vehState.fuel and cache.vehicle == vehicle and cache.seat == -1 and DoesEntityExist(vehicle) do Wait(0) end
+        if not vehState.fuel then return end
 	end
 
 	SetVehicleFuelLevel(vehicle, vehState.fuel)
@@ -107,7 +108,6 @@ RegisterCommand('startfueling', function()
 			return lib.notify({ type = 'error', description = locale('refuel_cannot_afford') })
 		end
 
-		return lib.notify({ type = 'error', description = locale('vehicle_far') })
 	elseif petrolCan then
 		local vehicle = utils.getVehicleInFront()
 

@@ -50,7 +50,8 @@ end
 function fuel.startFueling(vehicle, isPump)
 	local vehState = Entity(vehicle).state
 	local fuelAmount = vehState.fuel or GetVehicleFuelLevel(vehicle)
-	local duration = math.ceil((100 - fuelAmount) / config.refillValue) * config.refillTick
+	local refillTick = math.random(config.refillTick, math.floor(config.refillTick * 1.4))
+	local duration = math.ceil((100 - fuelAmount) / config.refillValue) * refillTick
 	local price, moneyAmount
 	local durability = 0
 
@@ -77,6 +78,7 @@ function fuel.startFueling(vehicle, isPump)
 		})
 	end
 
+	TriggerServerEvent('ox_fuel:startFueling', NetworkGetNetworkIdFromEntity(vehicle), isPump and true or false, fuelAmount)
 	state.isFueling = true
 
 	TaskTurnPedToFaceEntity(cache.ped, vehicle, duration)
@@ -112,7 +114,7 @@ function fuel.startFueling(vehicle, isPump)
 		if isPump then
 			price += config.priceTick
 
-			if price + config.priceTick >= moneyAmount and lib.progressActive() then
+			if price + config.priceTick > moneyAmount and lib.progressActive() then
 				lib.cancelProgress()
 			end
 		elseif state.petrolCan then
@@ -134,7 +136,7 @@ function fuel.startFueling(vehicle, isPump)
 			fuelAmount = 100.0
 		end
 
-		Wait(config.refillTick)
+		Wait(refillTick)
 	end
 
 	ClearPedTasks(cache.ped)
