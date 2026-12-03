@@ -20,7 +20,30 @@ local function GetSpeedMultiplier()
   return speedMultiplier * frameMultiplier
 end
 
-local function UpdateCamera()
+local function DrawRangeBoundary(origin, pos)
+  local normal = pos - origin
+  if #normal < 450.0 then return end
+  normal = normal / #normal
+  local right = vector3(-normal.y, normal.x, 0.0)
+  if #right < 0.001 then right = vector3(1.0, 0.0, 0.0) else right = right / #right end
+  local up = vector3(normal.y * right.z - normal.z * right.y, normal.z * right.x - normal.x * right.z, normal.x * right.y - normal.y * right.x)
+  local function point(x, y)
+    local direction = normal * 500.0 + right * x + up * y
+    return origin + direction / #direction * 500.0
+  end
+  for x = -200, 160, 40 do
+    for y = -200, 160, 40 do
+      local a, b = point(x, y), point(x + 40, y)
+      local c, d = point(x + 40, y + 40), point(x, y + 40)
+      DrawPoly(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, 255, 40, 40, 100)
+      DrawPoly(a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z, 255, 40, 40, 100)
+      DrawPoly(c.x, c.y, c.z, b.x, b.y, b.z, a.x, a.y, a.z, 255, 40, 40, 100)
+      DrawPoly(d.x, d.y, d.z, c.x, c.y, c.z, a.x, a.y, a.z, 255, 40, 40, 100)
+    end
+  end
+end
+
+local function UpdateCamera(origin)
   local vecX, vecY = GetFreecamMatrix()
   local vecZ = vector3(0, 0, 1)
 
@@ -44,6 +67,13 @@ local function UpdateCamera()
   pos = pos + (vecY * -moveY * speedMultiplier)
   pos = pos + (vecZ * moveZ * speedMultiplier)
 
+  if origin then
+    local offset = pos - origin
+    local distance = #offset
+    if distance > 500.0 then pos = origin + offset * (500.0 / distance) end
+    DrawRangeBoundary(origin, pos)
+  end
+
   rot = vector3(rotX, rotY, rotZ)
 
   if pos ~= GetFreecamPosition() then
@@ -54,8 +84,14 @@ local function UpdateCamera()
 end
 
 function StartFreecamThread(entity, ped)
+  local origin = not entity and GetEntityCoords(ped) or nil
+  local deadline = GetGameTimer() + 120000
   CreateThread(function()
     while IsFreecamActive() do
+      if not entity and GetGameTimer() >= deadline then
+        SetFreecamActive(false)
+        break
+      end
       if not IsPauseMenuActive() then
         DisableAllControlActions(0)
         EnableControlAction(0, 199, true)
@@ -67,7 +103,11 @@ function StartFreecamThread(entity, ped)
           SetFreecamActive(false)
           break
         end
-        UpdateCamera()
+        if not entity and IsDisabledControlJustPressed(0, 177) then
+          SetFreecamActive(false)
+          break
+        end
+        UpdateCamera(origin)
         if entity then
           local coords = GetFreecamPosition()
           SetEntityCoordsNoOffset(entity, coords.x, coords.y, coords.z, false, false, false)

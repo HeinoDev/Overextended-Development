@@ -110,6 +110,7 @@ function SetFreecamActive(active, entity)
     TriggerEvent('freecam:onEnter')
     StartFreecamThread(entity, PlayerPedId())
   else
+    if not noclip then LocalPlayer.state:set('freecamCooldown', GetGameTimer() + 15000, false) end
     if noclip and DoesEntityExist(noclip.entity) then
       SetEntityCollision(noclip.entity, noclip.collision, true)
       FreezeEntityPosition(noclip.entity, noclip.frozen)

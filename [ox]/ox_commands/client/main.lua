@@ -171,6 +171,9 @@ RegisterCommand('noclip', function()
 end, true)
 
 RegisterCommand('freecam', function()
+    if not IsFreecamActive() and (LocalPlayer.state.freecamCooldown or 0) > GetGameTimer() then
+        return lib.notify({ type = 'error', description = 'Freecam is on cooldown for 15 seconds.' })
+    end
     if not IsFreecamActive() and not IsGameplayCamRendering() then return end
     SetFreecamActive(not IsFreecamActive())
 end, true)
